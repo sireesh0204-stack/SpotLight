@@ -4,3 +4,4 @@
 | :--- | :--- | :--- |
 | `029c22a` | Initial Android Compose build, 6 skins, 3 layouts, Spotlight icon, Opus fixes (`16/16` tests) | `gate: pass` \| `review: skipped (patched all Opus 5.5 findings and verified 16/16 tests, installing debug APK for phone smoke test)` |
 | `40d3200` | Fix BUG-001 DecorView blur NPE after setContent (`16/16` tests) | `gate: pass` \| `review: done` (Claude Opus 5.5 PASS WITH FIXES, 0 blockers) |
+| `c81223f` | Fix pill/orb alignment, add Default assistant button & Currency/World Clock/Calendar answers (`18/18` tests) | `gate: pass` \| `review: not required` |
