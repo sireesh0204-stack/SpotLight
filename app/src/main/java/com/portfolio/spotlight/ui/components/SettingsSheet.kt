@@ -61,7 +61,6 @@ fun SettingsSheet(
     hasUsageAccess: Boolean,
     hasAllFilesAccess: Boolean,
     hasContactsPermission: Boolean,
-    hasHomeGestureEnabled: Boolean,
     onClose: () -> Unit,
     onToggleFiles: (Boolean) -> Unit,
     onToggleMedia: (Boolean) -> Unit,
@@ -75,7 +74,6 @@ fun SettingsSheet(
     onToggleOffHome: (Boolean) -> Unit,
     onSelectFinish: (GlassFinish) -> Unit,
     onOpenHomePicker: () -> Unit,
-    onOpenHomeGestureSettings: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
     onRequestContactsPermission: () -> Unit,
     onOpenUsageAccess: () -> Unit,
@@ -312,27 +310,12 @@ fun SettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LiquidGlassPill(
-                    active = !hasHomeGestureEnabled,
-                    modifier = Modifier
-                        .weight(1f)
-                        .tactilePress(onClick = onOpenHomeGestureSettings),
-                ) {
-                    Text(
-                        text = if (hasHomeGestureEnabled) "Home swipe: ON" else "Home swipe",
-                        style = SpotLightTypography.metaMono,
-                        color = if (!hasHomeGestureEnabled) skin.activePillInk else skin.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    )
-                }
-                LiquidGlassPill(
                     modifier = Modifier
                         .weight(1f)
                         .tactilePress(onClick = onOpenAssistantSettings),
                 ) {
                     Text(
-                        text = "Assistant",
+                        text = "Default assistant",
                         style = SpotLightTypography.metaMono,
                         color = skin.textPrimary,
                         maxLines = 1,
@@ -340,13 +323,6 @@ fun SettingsSheet(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     )
                 }
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
                 LiquidGlassPill(
                     modifier = Modifier
                         .weight(1f)
@@ -361,30 +337,30 @@ fun SettingsSheet(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     )
                 }
-                if (!hasContactsPermission) {
-                    LiquidGlassPill(
-                        modifier = Modifier
-                            .weight(1f)
-                            .tactilePress(onClick = onRequestContactsPermission),
-                    ) {
-                        Text(
-                            text = "Contacts access",
-                            style = SpotLightTypography.metaMono,
-                            color = skin.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                        )
-                    }
-                }
             }
 
-            if (!hasUsageAccess || !hasAllFilesAccess) {
+            if (!hasContactsPermission || !hasUsageAccess || !hasAllFilesAccess) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (!hasContactsPermission) {
+                        LiquidGlassPill(
+                            modifier = Modifier
+                                .weight(1f)
+                                .tactilePress(onClick = onRequestContactsPermission),
+                        ) {
+                            Text(
+                                text = "Contacts access",
+                                style = SpotLightTypography.metaMono,
+                                color = skin.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
                     if (!hasUsageAccess) {
                         LiquidGlassPill(
                             modifier = Modifier
@@ -395,6 +371,8 @@ fun SettingsSheet(
                                 text = "Usage access",
                                 style = SpotLightTypography.metaMono,
                                 color = skin.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                             )
                         }
@@ -409,6 +387,8 @@ fun SettingsSheet(
                                 text = "Files access",
                                 style = SpotLightTypography.metaMono,
                                 color = skin.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                             )
                         }

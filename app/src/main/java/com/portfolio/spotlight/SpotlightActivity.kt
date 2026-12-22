@@ -26,7 +26,6 @@ import com.portfolio.spotlight.model.ClipboardKind
 import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SearchScope
 import com.portfolio.spotlight.model.SmartAnswer
-import com.portfolio.spotlight.service.SpotLightHomeGestureService
 import com.portfolio.spotlight.ui.SpotLightScreen
 import com.portfolio.spotlight.ui.SpotLightViewModel
 import com.portfolio.spotlight.ui.motion.SpotLightMotion
@@ -306,9 +305,6 @@ class SpotlightActivity : ComponentActivity() {
                 onRequestContactsPermission = {
                     contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                 },
-                onOpenHomeGestureSettings = {
-                    ShortcutLauncher.openAccessibilitySettings(this)
-                },
                 onOpenAssistantSettings = {
                     ShortcutLauncher.openDefaultAssistantSettings(this)
                 },
@@ -355,18 +351,12 @@ class SpotlightActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        SpotLightHomeGestureService.setSpotLightForeground(true)
         if (!isOverlayVisible) {
             isOverlayVisible = true
             launchGeneration++
         }
         viewModel.refreshAppsAndPermissions(forceReloadApps = false)
         showIme()
-    }
-
-    override fun onPause() {
-        SpotLightHomeGestureService.setSpotLightForeground(false)
-        super.onPause()
     }
 
     override fun onDestroy() {

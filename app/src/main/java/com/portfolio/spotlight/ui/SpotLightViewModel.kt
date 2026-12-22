@@ -24,7 +24,6 @@ import com.portfolio.spotlight.model.SearchProvider
 import com.portfolio.spotlight.model.SearchScope
 import com.portfolio.spotlight.model.SmartAnswer
 import com.portfolio.spotlight.model.SpotLightSettings
-import com.portfolio.spotlight.service.SpotLightHomeGestureService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +57,6 @@ data class SpotLightUiState(
     val hasAllFilesAccess: Boolean = false,
     val hasMediaPermission: Boolean = false,
     val hasContactsPermission: Boolean = false,
-    val hasHomeGestureEnabled: Boolean = false,
     val copiedToast: String? = null,
 )
 
@@ -112,7 +110,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
                 hasMediaPermission = fileMediaRepo.hasMediaPermission(),
                 hasContactsPermission = contactRepo.hasContactsPermission(),
-                hasHomeGestureEnabled = SpotLightHomeGestureService.isEnabled(application),
             )
         )
         uiState = _uiState.asStateFlow()
@@ -171,7 +168,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             val filesOk = fileMediaRepo.hasAllFilesAccess()
             val mediaOk = fileMediaRepo.hasMediaPermission()
             val contactsOk = contactRepo.hasContactsPermission()
-            val gestureOk = SpotLightHomeGestureService.isEnabled(getApplication())
 
             _uiState.update { current ->
                 val offHome = AppSearchEngine.offHomeFrequentApps(
@@ -189,7 +185,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                     hasAllFilesAccess = filesOk,
                     hasMediaPermission = mediaOk,
                     hasContactsPermission = contactsOk,
-                    hasHomeGestureEnabled = gestureOk,
                 )
             }
         }

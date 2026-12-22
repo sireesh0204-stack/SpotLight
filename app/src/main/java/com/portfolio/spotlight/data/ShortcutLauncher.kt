@@ -325,10 +325,6 @@ object ShortcutLauncher {
         startSafe(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    fun openAccessibilitySettings(context: Context) {
-        startSafe(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
     fun openDefaultAssistantSettings(context: Context) {
         val intent = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
