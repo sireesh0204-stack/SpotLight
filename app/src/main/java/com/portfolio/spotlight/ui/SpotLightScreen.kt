@@ -1,6 +1,9 @@
 package com.portfolio.spotlight.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.portfolio.spotlight.data.FileMediaRepository
 import com.portfolio.spotlight.model.AiProvider
@@ -59,6 +63,7 @@ import com.portfolio.spotlight.ui.components.ScopeSwitcherRow
 import com.portfolio.spotlight.ui.components.SettingsSheet
 import com.portfolio.spotlight.ui.components.SmartAnswerHeroCard
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
+import com.portfolio.spotlight.ui.motion.SpotLightMotion
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightSkins
 import com.portfolio.spotlight.ui.theme.SpotLightSpacing
@@ -69,6 +74,9 @@ fun SpotLightScreen(
     state: SpotLightUiState,
     fileMediaRepo: FileMediaRepository,
     isCrossWindowBlurEnabled: Boolean = true,
+    launchGeneration: Int = 0,
+    isOverlayVisible: Boolean = true,
+    onExitAnimationFinished: () -> Unit = {},
     onDismiss: () -> Unit,
     onQueryChange: (String) -> Unit,
     onSubmitQuery: () -> Unit,
@@ -125,9 +133,32 @@ fun SpotLightScreen(
 ) {
     val skin = SpotLightSkins.forFinish(state.settings.finish)
     val focusRequester = remember { FocusRequester() }
+    val overlayProgress = remember { Animatable(0f) }
 
-    LaunchedEffect(state.showSettings, state.showHomeAppPicker) {
-        if (!state.showSettings && !state.showHomeAppPicker) {
+    LaunchedEffect(launchGeneration, isOverlayVisible) {
+        if (isOverlayVisible) {
+            overlayProgress.snapTo(0f)
+            overlayProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = SpotLightMotion.EnterDamping,
+                    stiffness = SpotLightMotion.EnterStiffness,
+                ),
+            )
+        } else {
+            overlayProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = SpotLightMotion.ExitDurationMs,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+            onExitAnimationFinished()
+        }
+    }
+
+    LaunchedEffect(launchGeneration, isOverlayVisible, state.showSettings, state.showHomeAppPicker) {
+        if (isOverlayVisible && !state.showSettings && !state.showHomeAppPicker) {
             try {
                 focusRequester.requestFocus()
             } catch (_: Throwable) {
@@ -135,11 +166,12 @@ fun SpotLightScreen(
         }
     }
 
+    val progress = overlayProgress.value.coerceIn(0f, 1f)
     val effectiveScrim = if (isCrossWindowBlurEnabled) {
         skin.backdropScrim
     } else {
         skin.backdropScrim.copy(alpha = if (skin.isLight) 0.78f else 0.72f)
-    }
+    }.let { it.copy(alpha = it.alpha * progress) }
 
     CompositionLocalProvider(LocalSpotLightSkin provides skin) {
         Box(
@@ -181,6 +213,13 @@ fun SpotLightScreen(
 
             val contentModifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = progress
+                    val scale = 0.96f + (0.04f * progress)
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = (1f - progress) * SpotLightMotion.EnterOffsetDp.dp.toPx()
+                }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

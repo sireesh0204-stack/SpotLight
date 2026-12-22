@@ -46,25 +46,26 @@ half4 main(float2 coord) {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun Modifier.agslGlassSheen(tint: Color, strength: Float): Modifier = drawWithCache {
-    val shader = try {
-        RuntimeShader(LIQUID_GLASS_AGSL)
+    val brush = try {
+        val shader = RuntimeShader(LIQUID_GLASS_AGSL)
+        shader.setFloatUniform("uSize", size.width, size.height)
+        shader.setColorUniform(
+            "uTint",
+            android.graphics.Color.argb(
+                (tint.alpha * 255).toInt(),
+                (tint.red * 255).toInt(),
+                (tint.green * 255).toInt(),
+                (tint.blue * 255).toInt(),
+            ),
+        )
+        shader.setFloatUniform("uStrength", strength)
+        ShaderBrush(shader)
     } catch (_: Throwable) {
         null
     }
     onDrawBehind {
-        if (shader != null) {
-            try {
-                shader.setFloatUniform("uSize", size.width, size.height)
-                shader.setColorUniform("uTint", android.graphics.Color.argb(
-                    (tint.alpha * 255).toInt(),
-                    (tint.red * 255).toInt(),
-                    (tint.green * 255).toInt(),
-                    (tint.blue * 255).toInt(),
-                ))
-                shader.setFloatUniform("uStrength", strength)
-                drawRect(brush = ShaderBrush(shader))
-            } catch (_: Throwable) {
-            }
+        if (brush != null) {
+            drawRect(brush = brush)
         }
     }
 }
@@ -95,14 +96,18 @@ fun LiquidGlassContainer(
     }
 
     val sheenModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Modifier.agslGlassSheen(tint = skin.shaderTint, strength = sheenStrength)
+        remember(skin.shaderTint, sheenStrength) {
+            Modifier.agslGlassSheen(tint = skin.shaderTint, strength = sheenStrength)
+        }
     } else {
-        Modifier.background(
-            Brush.verticalGradient(
-                0f to skin.innerSheen.copy(alpha = skin.innerSheen.alpha * 0.6f),
-                0.28f to Color.Transparent,
+        remember(skin.innerSheen) {
+            Modifier.background(
+                Brush.verticalGradient(
+                    0f to skin.innerSheen.copy(alpha = skin.innerSheen.alpha * 0.6f),
+                    0.28f to Color.Transparent,
+                )
             )
-        )
+        }
     }
 
     Box(

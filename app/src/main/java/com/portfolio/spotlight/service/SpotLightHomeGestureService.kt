@@ -2,6 +2,7 @@ package com.portfolio.spotlight.service
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,12 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import com.portfolio.spotlight.SpotlightActivity
+import com.portfolio.spotlight.data.AppRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
@@ -29,6 +36,7 @@ import kotlin.math.abs
 class SpotLightHomeGestureService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var windowManager: WindowManager? = null
     private var stripView: View? = null
     private var isStripAttached = false
@@ -54,6 +62,9 @@ class SpotLightHomeGestureService : AccessibilityService() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         launcherPackages = resolveLauncherPackages()
         Log.d(TAG, "onServiceConnected; launchers=$launcherPackages")
+        serviceScope.launch {
+            AppRepository.getInstance(applicationContext).loadApps()
+        }
         syncStripToForegroundWindow()
     }
 
@@ -97,6 +108,7 @@ class SpotLightHomeGestureService : AccessibilityService() {
         if (activeInstance === this) {
             activeInstance = null
         }
+        serviceScope.cancel()
         mainHandler.removeCallbacks(syncRunnable)
         detachStrip()
         super.onDestroy()
@@ -155,8 +167,8 @@ class SpotLightHomeGestureService : AccessibilityService() {
         val density = resources.displayMetrics.density
         val widthPx = (220f * density).toInt()
         val heightPx = (46f * density).toInt()
-        val moveThresholdPx = 14f * density
-        val cancelThresholdPx = 8f * density
+        val moveThresholdPx = 12f * density
+        val cancelThresholdPx = 6f * density
 
         val view = View(this).apply {
             var downX = 0f
@@ -245,12 +257,14 @@ class SpotLightHomeGestureService : AccessibilityService() {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
             )
         }
         try {
+            val options = ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
             Log.d(TAG, "launchSpotLight reason=$reason")
-            startActivity(intent)
+            startActivity(intent, options)
         } catch (t: RuntimeException) {
             Log.w(TAG, "launchSpotLight failed reason=$reason", t)
         }

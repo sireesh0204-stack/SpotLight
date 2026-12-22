@@ -65,7 +65,7 @@ data class SpotLightUiState(
 class SpotLightViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepo = SettingsRepository(application)
-    private val appRepo = AppRepository(application)
+    private val appRepo = AppRepository.getInstance(application)
     private val fxRepo = FxRateRepository(application)
     private val contactRepo = ContactRepository(application)
     private val quickNoteRepo = QuickNoteRepository(application)
@@ -88,9 +88,24 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         fxRates = cachedRates
         fxLive = cachedLive
 
+        val initialSettings = settingsRepo.settings.value
+        val cachedApps = appRepo.getCachedApps()
+        val initialOffHome = if (cachedApps.isNotEmpty()) {
+            AppSearchEngine.offHomeFrequentApps(
+                apps = cachedApps,
+                homePackages = initialSettings.homeScreenPackages,
+                selfPackage = selfPackage,
+                limit = 8,
+            )
+        } else {
+            emptyList()
+        }
+
         _uiState = MutableStateFlow(
             SpotLightUiState(
-                settings = settingsRepo.settings.value,
+                settings = initialSettings,
+                allApps = cachedApps,
+                offHomeApps = initialOffHome,
                 savedNotes = quickNoteRepo.notes.value,
                 fxRatesLive = cachedLive,
                 hasUsageAccess = appRepo.hasUsageAccess(),
@@ -145,13 +160,13 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        refreshAppsAndPermissions()
+        refreshAppsAndPermissions(forceReloadApps = false)
     }
 
-    fun refreshAppsAndPermissions() {
+    fun refreshAppsAndPermissions(forceReloadApps: Boolean = false) {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            val loaded = appRepo.loadApps()
+            val loaded = appRepo.loadApps(forceRefresh = forceReloadApps)
             val usageOk = appRepo.hasUsageAccess()
             val filesOk = fileMediaRepo.hasAllFilesAccess()
             val mediaOk = fileMediaRepo.hasMediaPermission()
@@ -199,7 +214,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 currencySwapped = false,
             )
         }
-        refreshAppsAndPermissions()
+        refreshAppsAndPermissions(forceReloadApps = false)
     }
 
     fun onQueryChange(newQuery: String) {

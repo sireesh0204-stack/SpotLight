@@ -7,12 +7,14 @@ import android.os.Bundle
 import android.provider.CalendarContract
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
@@ -35,6 +37,8 @@ class SpotlightActivity : ComponentActivity() {
     private val viewModel: SpotLightViewModel by viewModels()
     private var blurApplyFailed = false
     private var crossWindowBlurEnabled by mutableStateOf(true)
+    private var launchGeneration by mutableIntStateOf(1)
+    private var isOverlayVisible by mutableStateOf(true)
     private val blurListener = Consumer<Boolean> { enabled ->
         crossWindowBlurEnabled = enabled && !blurApplyFailed
     }
@@ -42,7 +46,22 @@ class SpotlightActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        suppressActivityTransition(isOpen = true)
+        requestHighRefreshRate()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    val current = viewModel.uiState.value
+                    when {
+                        current.showHomeAppPicker -> viewModel.setShowHomeAppPicker(false)
+                        current.showSettings -> viewModel.setShowSettings(false)
+                        else -> dismissOverlayAnimated()
+                    }
+                }
+            },
+        )
         crossWindowBlurEnabled = try {
             windowManager.isCrossWindowBlurEnabled
         } catch (_: RuntimeException) {
@@ -78,7 +97,10 @@ class SpotlightActivity : ComponentActivity() {
                 state = state,
                 fileMediaRepo = viewModel.fileMediaRepo,
                 isCrossWindowBlurEnabled = crossWindowBlurEnabled,
-                onDismiss = { finishOverlay() },
+                launchGeneration = launchGeneration,
+                isOverlayVisible = isOverlayVisible,
+                onExitAnimationFinished = { parkOverlay() },
+                onDismiss = { dismissOverlayAnimated() },
                 onQueryChange = viewModel::onQueryChange,
                 onSubmitQuery = {
                     val smart = state.smartAnswer
@@ -326,13 +348,19 @@ class SpotlightActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         viewModel.resetForNewLaunch()
+        isOverlayVisible = true
+        launchGeneration++
         showIme()
     }
 
     override fun onResume() {
         super.onResume()
         SpotLightHomeGestureService.setSpotLightForeground(true)
-        viewModel.refreshAppsAndPermissions()
+        if (!isOverlayVisible) {
+            isOverlayVisible = true
+            launchGeneration++
+        }
+        viewModel.refreshAppsAndPermissions(forceReloadApps = false)
         showIme()
     }
 
@@ -355,13 +383,56 @@ class SpotlightActivity : ComponentActivity() {
         }
     }
 
+    private fun hideIme() {
+        WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+    }
+
+    private fun dismissOverlayAnimated() {
+        hideIme()
+        isOverlayVisible = false
+    }
+
+    private fun parkOverlay() {
+        hideIme()
+        moveTaskToBack(true)
+        suppressActivityTransition(isOpen = false)
+    }
+
     private fun finishOverlay() {
-        finish()
+        parkOverlay()
+    }
+
+    private fun suppressActivityTransition(isOpen: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            overrideActivityTransition(
+                if (isOpen) OVERRIDE_TRANSITION_OPEN else OVERRIDE_TRANSITION_CLOSE,
+                0,
+                0,
+            )
         } else {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
+        }
+    }
+
+    private fun requestHighRefreshRate() {
+        try {
+            val activeDisplay = display ?: return
+            val currentMode = activeDisplay.mode
+            val modes = activeDisplay.supportedModes
+            val bestMode = modes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: modes.maxByOrNull { it.refreshRate }
+                ?: return
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = bestMode.modeId
+                preferredRefreshRate = bestMode.refreshRate
+            }
+        } catch (_: RuntimeException) {
         }
     }
 }
