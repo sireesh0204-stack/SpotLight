@@ -8,3 +8,4 @@
 | `7087ced` | Add home-only swipe gesture, live FX, fixed time/currency, torch/timers/contacts/colors/notes/clipboard (`19/19` tests) | `gate: pass` \| `review: not required` |
 | `27d8564` | Fix bare/flexible timer & alarm presets, local quick notes, clipboard URL/phone-only default off, and HyperOS home-only swipe strip (`19/19` tests) | `gate: pass` \| `review: not required` |
 | `cc59c64` | Keep overlay warm at 120Hz, cache apps & AGSL brushes, add GPU enter/exit spring, strip HyperOS launch transition (`19/19` tests) | `gate: pass` \| `review: not required` |
+| `8e3cdee` | Remove Accessibility home-gesture service and Settings toggle for clean dock launch (`19/19` tests) | `gate: pass` \| `review: not required` |
