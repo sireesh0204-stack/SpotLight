@@ -131,6 +131,7 @@ data class SpotLightSettings(
     val filesEnabled: Boolean = true,
     val mediaEnabled: Boolean = true,
     val contactsEnabled: Boolean = true,
+    val clipboardSuggestionsEnabled: Boolean = false,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val searchProvider: SearchProvider = SearchProvider.GOOGLE,
     val showLensShortcut: Boolean = true,
@@ -179,6 +180,12 @@ data class ClipboardSuggestion(
     val rawText: String,
     val displaySnippet: String,
     val kind: ClipboardKind,
+)
+
+data class QuickNoteItem(
+    val id: String,
+    val text: String,
+    val createdAtMillis: Long,
 )
 
 sealed interface SmartAnswer {
@@ -301,6 +308,7 @@ sealed interface SmartAnswer {
         val hour24: Int = 0,
         val minute: Int = 0,
         val label: String = "",
+        val isPromptOnly: Boolean = false,
         override val heroValue: String,
         override val subtitle: String,
         override val copyValue: String,
@@ -321,7 +329,7 @@ sealed interface SmartAnswer {
     }
 
     data class QuickNoteAnswer(
-        val noteText: String,
+        val noteText: String = "",
         override val heroValue: String,
         override val subtitle: String,
         override val copyValue: String,

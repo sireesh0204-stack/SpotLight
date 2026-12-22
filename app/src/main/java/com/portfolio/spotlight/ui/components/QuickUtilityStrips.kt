@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Link
@@ -122,7 +122,7 @@ fun ContactQuickStrip(
                         size = 36.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Chat,
+                            imageVector = Icons.AutoMirrored.Rounded.Chat,
                             contentDescription = null,
                             tint = Color(0xFF25D366),
                             modifier = Modifier.size(16.dp),

@@ -15,20 +15,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.portfolio.spotlight.model.HardwareActionType
+import com.portfolio.spotlight.model.QuickNoteItem
 import com.portfolio.spotlight.model.SmartAnswer
 import com.portfolio.spotlight.ui.glass.LiquidGlassContainer
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
@@ -65,7 +68,14 @@ fun SmartAnswerHeroCard(
     onOpenCalendar: () -> Unit = {},
     onHardwareAction: (HardwareActionType) -> Unit = {},
     onTimerAlarmAction: (SmartAnswer.TimerAlarmAnswer) -> Unit = {},
-    onSaveQuickNote: (String) -> Unit = {},
+    onStartTimerPreset: (Int) -> Unit = {},
+    onSetAlarmPreset: (Int, Int) -> Unit = { _, _ -> },
+    onOpenClock: () -> Unit = {},
+    savedNotes: List<QuickNoteItem> = emptyList(),
+    onSaveLocalNote: (String) -> Unit = {},
+    onDeleteLocalNote: (String) -> Unit = {},
+    onSendNoteToApp: (String) -> Unit = {},
+    onOpenNotesApp: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val skin = LocalSpotLightSkin.current
@@ -255,7 +265,7 @@ fun SmartAnswerHeroCard(
                         HardwareActionType.DND -> Icons.Rounded.DoNotDisturbOn
                         HardwareActionType.BRIGHTNESS -> Icons.Rounded.Brightness6
                         HardwareActionType.BATTERY -> Icons.Rounded.BatteryChargingFull
-                        HardwareActionType.SOUND -> Icons.Rounded.VolumeUp
+                        HardwareActionType.SOUND -> Icons.AutoMirrored.Rounded.VolumeUp
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -276,45 +286,162 @@ fun SmartAnswerHeroCard(
                 }
 
                 is SmartAnswer.TimerAlarmAnswer -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(skin.keyFill),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (answer.isTimer) Icons.Rounded.Timer else Icons.Rounded.Alarm,
-                                contentDescription = null,
-                                tint = skin.textPrimary,
-                                modifier = Modifier.size(22.dp),
-                            )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(skin.keyFill),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (answer.isTimer) Icons.Rounded.Timer else Icons.Rounded.Alarm,
+                                    contentDescription = null,
+                                    tint = skin.textPrimary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(text = answer.heroValue, style = SpotLightTypography.answerHero, color = skin.textPrimary, maxLines = 1)
+                                Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(text = answer.heroValue, style = SpotLightTypography.answerHero, color = skin.textPrimary, maxLines = 1)
-                            Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                        Spacer(Modifier.height(10.dp))
+                        if (answer.isTimer) {
+                            val presets = listOf("1m" to 60, "5m" to 300, "10m" to 600, "15m" to 900, "30m" to 1800)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                presets.forEach { (label, secs) ->
+                                    val active = answer.durationSeconds == secs
+                                    LiquidGlassPill(
+                                        active = active,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tactilePress { onStartTimerPreset(secs) },
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = SpotLightTypography.metaMono,
+                                            color = if (active) skin.activePillInk else skin.textPrimary,
+                                            maxLines = 1,
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .padding(vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            val alarmPresets = listOf(
+                                Triple("7:00 AM", 7, 0),
+                                Triple("7:30 AM", 7, 30),
+                                Triple("8:00 AM", 8, 0),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                alarmPresets.forEach { (label, h, m) ->
+                                    val active = answer.hour24 == h && answer.minute == m
+                                    LiquidGlassPill(
+                                        active = active,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tactilePress { onSetAlarmPreset(h, m) },
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = SpotLightTypography.metaMono,
+                                            color = if (active) skin.activePillInk else skin.textPrimary,
+                                            maxLines = 1,
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .padding(vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
                 is SmartAnswer.QuickNoteAnswer -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(skin.keyFill),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(imageVector = Icons.Rounded.EditNote, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(22.dp))
+                    if (answer.noteText.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(skin.keyFill),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(imageVector = Icons.Rounded.EditNote, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = answer.heroValue, style = SpotLightTypography.bodyTitle, color = skin.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(2.dp))
+                                Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = answer.heroValue, style = SpotLightTypography.bodyTitle, color = skin.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(2.dp))
-                            Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = answer.heroValue,
+                                style = SpotLightTypography.sheetTitle,
+                                color = skin.textPrimary,
+                                maxLines = 1,
+                            )
+                            if (savedNotes.isEmpty()) {
+                                Text(
+                                    text = "Type note <text> to save",
+                                    style = SpotLightTypography.metaMono,
+                                    color = skin.textSecondary,
+                                    maxLines = 1,
+                                )
+                            } else {
+                                savedNotes.take(3).forEach { note ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(SpotLightRadii.card))
+                                            .background(skin.keyFill.copy(alpha = skin.keyFill.alpha * 0.45f))
+                                            .border(0.75.dp, skin.divider, RoundedCornerShape(SpotLightRadii.card))
+                                            .tactilePress { onCopy(note.text) }
+                                            .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = note.text,
+                                            style = SpotLightTypography.bodyTitle,
+                                            color = skin.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        ActionOrbButton(
+                                            onClick = { onDeleteLocalNote(note.id) },
+                                            contentDescription = "Delete note",
+                                            size = 28.dp,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = null,
+                                                tint = skin.textSecondary,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -373,26 +500,67 @@ fun SmartAnswerHeroCard(
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                             )
                         }
+                        ActionOrbButton(
+                            onClick = onOpenClock,
+                            contentDescription = "Open Clock",
+                            size = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = skin.textPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
 
                     is SmartAnswer.QuickNoteAnswer -> {
-                        LiquidGlassPill(
-                            active = true,
-                            modifier = Modifier.tactilePress { onSaveQuickNote(answer.noteText) },
-                        ) {
-                            Text(
-                                text = "Save Note",
-                                style = SpotLightTypography.buttonLabel,
-                                color = skin.activePillInk,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                            )
-                        }
-                        ActionOrbButton(
-                            onClick = { onCopy(answer.copyValue) },
-                            contentDescription = "Copy note",
-                            size = 40.dp,
-                        ) {
-                            Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(17.dp))
+                        if (answer.noteText.isNotBlank()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                LiquidGlassPill(
+                                    active = true,
+                                    modifier = Modifier.tactilePress { onSaveLocalNote(answer.noteText) },
+                                ) {
+                                    Text(
+                                        text = "Save Note",
+                                        style = SpotLightTypography.buttonLabel,
+                                        color = skin.activePillInk,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    )
+                                }
+                                LiquidGlassPill(
+                                    modifier = Modifier.tactilePress { onSendNoteToApp(answer.noteText) },
+                                ) {
+                                    Text(
+                                        text = "Send to Keep",
+                                        style = SpotLightTypography.buttonLabel,
+                                        color = skin.textPrimary,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+                            ActionOrbButton(
+                                onClick = { onCopy(answer.copyValue) },
+                                contentDescription = "Copy note",
+                                size = 40.dp,
+                            ) {
+                                Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(17.dp))
+                            }
+                        } else {
+                            LiquidGlassPill(
+                                active = true,
+                                modifier = Modifier.tactilePress(onClick = onOpenNotesApp),
+                            ) {
+                                Text(
+                                    text = "Open Notes",
+                                    style = SpotLightTypography.buttonLabel,
+                                    color = skin.activePillInk,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                )
+                            }
                         }
                     }
 

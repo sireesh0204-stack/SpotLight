@@ -171,6 +171,60 @@ class SmartAnswerEngineTest {
 
         val note = SmartAnswerEngine.evaluate("note buy milk") as? SmartAnswer.QuickNoteAnswer
         assertEquals("buy milk", note?.noteText)
+
+        // Bare & flexible timer triggers
+        val bareTimer = SmartAnswerEngine.evaluate("timer") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(bareTimer != null && bareTimer.isTimer && bareTimer.isPromptOnly)
+        assertEquals(300, bareTimer!!.durationSeconds)
+
+        val bareTimers = SmartAnswerEngine.evaluate("timers") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(bareTimers != null && bareTimers.isTimer && bareTimers.isPromptOnly)
+
+        val setTimer = SmartAnswerEngine.evaluate("set timer") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(setTimer != null && setTimer.isTimer && setTimer.isPromptOnly)
+
+        val bareMinTimer = SmartAnswerEngine.evaluate("timer 5") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(300, bareMinTimer?.durationSeconds)
+        assertEquals("05:00", bareMinTimer?.heroValue)
+
+        val clockTimer = SmartAnswerEngine.evaluate("timer 2:30") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(150, clockTimer?.durationSeconds)
+        assertEquals("02:30", clockTimer?.heroValue)
+
+        val suffixBareTimer = SmartAnswerEngine.evaluate("5 timer") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(300, suffixBareTimer?.durationSeconds)
+
+        val setATimer = SmartAnswerEngine.evaluate("set a 5 min timer") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(300, setATimer?.durationSeconds)
+
+        // Bare alarm triggers
+        val bareAlarm = SmartAnswerEngine.evaluate("alarm") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(bareAlarm != null && !bareAlarm.isTimer && bareAlarm.isPromptOnly)
+
+        val bareAlarms = SmartAnswerEngine.evaluate("alarms") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(bareAlarms != null && !bareAlarms.isTimer && bareAlarms.isPromptOnly)
+
+        val setAlarm = SmartAnswerEngine.evaluate("set alarm") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(setAlarm != null && !setAlarm.isTimer && setAlarm.isPromptOnly)
+
+        // Bare & 1-char note triggers
+        val bareNote = SmartAnswerEngine.evaluate("note") as? SmartAnswer.QuickNoteAnswer
+        assertNotNull(bareNote)
+        assertEquals("", bareNote?.noteText)
+
+        val bareNotes = SmartAnswerEngine.evaluate("notes") as? SmartAnswer.QuickNoteAnswer
+        assertNotNull(bareNotes)
+        assertEquals("", bareNotes?.noteText)
+
+        val bareTodo = SmartAnswerEngine.evaluate("todo") as? SmartAnswer.QuickNoteAnswer
+        assertNotNull(bareTodo)
+        assertEquals("", bareTodo?.noteText)
+
+        val oneCharNote = SmartAnswerEngine.evaluate("note x") as? SmartAnswer.QuickNoteAnswer
+        assertEquals("x", oneCharNote?.noteText)
+
+        val pluralNotes = SmartAnswerEngine.evaluate("notes buy eggs") as? SmartAnswer.QuickNoteAnswer
+        assertEquals("buy eggs", pluralNotes?.noteText)
     }
 
     @Test

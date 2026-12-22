@@ -172,7 +172,9 @@ object ShortcutLauncher {
             putExtra(AlarmClock.EXTRA_SKIP_UI, false)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return startSafe(context, intent)
+        if (startSafe(context, intent)) return true
+        if (startSafe(context, Intent(AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
+        return openClockApp(context)
     }
 
     fun setAlarm(context: Context, hour: Int, minute: Int, message: String): Boolean {
@@ -183,7 +185,40 @@ object ShortcutLauncher {
             putExtra(AlarmClock.EXTRA_SKIP_UI, false)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return startSafe(context, intent)
+        if (startSafe(context, intent)) return true
+        if (startSafe(context, Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
+        return openClockApp(context)
+    }
+
+    fun openClockApp(context: Context): Boolean {
+        if (startSafe(context, Intent(AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
+            return true
+        }
+        for (pkg in listOf("com.android.deskclock", "com.google.android.deskclock")) {
+            context.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                if (startSafe(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
+            }
+        }
+        return false
+    }
+
+    fun openNotesApp(context: Context): Boolean {
+        val notePackages = listOf(
+            "com.google.android.keep",
+            "md.obsidian",
+            "com.miui.notes",
+            "com.samsung.android.app.notes",
+        )
+        for (pkg in notePackages) {
+            context.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                if (startSafe(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
+            }
+        }
+        val appNotesIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory("android.intent.category.APP_NOTES")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startSafe(context, appNotesIntent)
     }
 
     fun dialNumber(context: Context, number: String): Boolean {
@@ -278,7 +313,7 @@ object ShortcutLauncher {
                     text.startsWith("https://", ignoreCase = true) ||
                     urlRegex.matches(text) -> ClipboardKind.URL
                 phoneRegex.matches(text) && text.count { it.isDigit() } >= 7 -> ClipboardKind.PHONE
-                else -> ClipboardKind.TEXT
+                else -> return null
             }
             ClipboardSuggestion(rawText = text, displaySnippet = snippet, kind = kind)
         } catch (_: Throwable) {

@@ -66,6 +66,7 @@ fun SettingsSheet(
     onToggleFiles: (Boolean) -> Unit,
     onToggleMedia: (Boolean) -> Unit,
     onToggleContacts: (Boolean) -> Unit,
+    onToggleClipboard: (Boolean) -> Unit,
     onSelectAi: (AiProvider) -> Unit,
     onSelectSearch: (SearchProvider) -> Unit,
     onSelectLayout: (LayoutStyle) -> Unit,
@@ -284,10 +285,23 @@ fun SettingsSheet(
                     onClick = { onToggleOffHome(!settings.showOffHomeFrequent) },
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 TogglePillChip(
                     label = "Contacts",
                     selected = settings.contactsEnabled,
                     onClick = { onToggleContacts(!settings.contactsEnabled) },
+                    modifier = Modifier.weight(1f),
+                )
+                TogglePillChip(
+                    label = "Clipboard",
+                    selected = settings.clipboardSuggestionsEnabled,
+                    onClick = { onToggleClipboard(!settings.clipboardSuggestionsEnabled) },
                     modifier = Modifier.weight(1f),
                 )
             }

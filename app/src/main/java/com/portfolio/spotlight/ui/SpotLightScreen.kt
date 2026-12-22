@@ -92,7 +92,13 @@ fun SpotLightScreen(
     onOpenCalendar: () -> Unit = {},
     onHardwareAction: (HardwareActionType) -> Unit = {},
     onTimerAlarmAction: (SmartAnswer.TimerAlarmAnswer) -> Unit = {},
-    onSaveQuickNote: (String) -> Unit = {},
+    onStartTimerPreset: (Int) -> Unit = {},
+    onSetAlarmPreset: (Int, Int) -> Unit = { _, _ -> },
+    onOpenClock: () -> Unit = {},
+    onSaveLocalNote: (String) -> Unit = {},
+    onDeleteLocalNote: (String) -> Unit = {},
+    onSendNoteToApp: (String) -> Unit = {},
+    onOpenNotesApp: () -> Unit = {},
     onContactCall: (ContactItem) -> Unit = {},
     onContactWhatsApp: (ContactItem) -> Unit = {},
     onContactSms: (ContactItem) -> Unit = {},
@@ -103,6 +109,7 @@ fun SpotLightScreen(
     onToggleFilesEnabled: (Boolean) -> Unit,
     onToggleMediaEnabled: (Boolean) -> Unit,
     onToggleContactsEnabled: (Boolean) -> Unit,
+    onToggleClipboardEnabled: (Boolean) -> Unit,
     onSelectAiProvider: (AiProvider) -> Unit,
     onSelectSearchProvider: (SearchProvider) -> Unit,
     onToggleLensShortcut: (Boolean) -> Unit,
@@ -202,6 +209,7 @@ fun SpotLightScreen(
                         onToggleFiles = onToggleFilesEnabled,
                         onToggleMedia = onToggleMediaEnabled,
                         onToggleContacts = onToggleContactsEnabled,
+                        onToggleClipboard = onToggleClipboardEnabled,
                         onSelectAi = onSelectAiProvider,
                         onSelectSearch = onSelectSearchProvider,
                         onSelectLayout = onSelectLayout,
@@ -240,12 +248,14 @@ fun SpotLightScreen(
                                 onOpenSettings = { onSetShowSettings(true) },
                             )
                             if (state.query.isBlank()) {
-                                state.clipboardSuggestion?.let { clip ->
-                                    ClipboardQuickChip(
-                                        suggestion = clip,
-                                        onAction = onClipboardAction,
-                                        onDismiss = onClipboardDismiss,
-                                    )
+                                if (state.settings.clipboardSuggestionsEnabled) {
+                                    state.clipboardSuggestion?.let { clip ->
+                                        ClipboardQuickChip(
+                                            suggestion = clip,
+                                            onAction = onClipboardAction,
+                                            onDismiss = onClipboardDismiss,
+                                        )
+                                    }
                                 }
                                 LaunchShortcutTilesRow(
                                     aiProvider = state.settings.aiProvider,
@@ -286,7 +296,13 @@ fun SpotLightScreen(
                                 onOpenCalendar = onOpenCalendar,
                                 onHardwareAction = onHardwareAction,
                                 onTimerAlarmAction = onTimerAlarmAction,
-                                onSaveQuickNote = onSaveQuickNote,
+                                onStartTimerPreset = onStartTimerPreset,
+                                onSetAlarmPreset = onSetAlarmPreset,
+                                onOpenClock = onOpenClock,
+                                onSaveLocalNote = onSaveLocalNote,
+                                onDeleteLocalNote = onDeleteLocalNote,
+                                onSendNoteToApp = onSendNoteToApp,
+                                onOpenNotesApp = onOpenNotesApp,
                                 onContactCall = onContactCall,
                                 onContactWhatsApp = onContactWhatsApp,
                                 onContactSms = onContactSms,
@@ -297,12 +313,14 @@ fun SpotLightScreen(
                             // Compact Titanium Island (default)
                             val smart = state.smartAnswer
                             if (state.query.isBlank()) {
-                                state.clipboardSuggestion?.let { clip ->
-                                    ClipboardQuickChip(
-                                        suggestion = clip,
-                                        onAction = onClipboardAction,
-                                        onDismiss = onClipboardDismiss,
-                                    )
+                                if (state.settings.clipboardSuggestionsEnabled) {
+                                    state.clipboardSuggestion?.let { clip ->
+                                        ClipboardQuickChip(
+                                            suggestion = clip,
+                                            onAction = onClipboardAction,
+                                            onDismiss = onClipboardDismiss,
+                                        )
+                                    }
                                 }
                             } else if (state.matchedContacts.isNotEmpty() && state.activeScope == SearchScope.APPS && smart == null) {
                                 ContactQuickStrip(
@@ -339,7 +357,14 @@ fun SpotLightScreen(
                                         onOpenCalendar = onOpenCalendar,
                                         onHardwareAction = onHardwareAction,
                                         onTimerAlarmAction = onTimerAlarmAction,
-                                        onSaveQuickNote = onSaveQuickNote,
+                                        onStartTimerPreset = onStartTimerPreset,
+                                        onSetAlarmPreset = onSetAlarmPreset,
+                                        onOpenClock = onOpenClock,
+                                        savedNotes = state.savedNotes,
+                                        onSaveLocalNote = onSaveLocalNote,
+                                        onDeleteLocalNote = onDeleteLocalNote,
+                                        onSendNoteToApp = onSendNoteToApp,
+                                        onOpenNotesApp = onOpenNotesApp,
                                     )
                                     if (state.matchedApps.isNotEmpty()) {
                                         CompactIslandAppRibbon(
@@ -415,12 +440,14 @@ fun SpotLightScreen(
                         } else {
                             // Thumb Deck (or expanded Titanium Island)
                             if (state.query.isBlank()) {
-                                state.clipboardSuggestion?.let { clip ->
-                                    ClipboardQuickChip(
-                                        suggestion = clip,
-                                        onAction = onClipboardAction,
-                                        onDismiss = onClipboardDismiss,
-                                    )
+                                if (state.settings.clipboardSuggestionsEnabled) {
+                                    state.clipboardSuggestion?.let { clip ->
+                                        ClipboardQuickChip(
+                                            suggestion = clip,
+                                            onAction = onClipboardAction,
+                                            onDismiss = onClipboardDismiss,
+                                        )
+                                    }
                                 }
                             }
 
@@ -439,7 +466,13 @@ fun SpotLightScreen(
                                 onOpenCalendar = onOpenCalendar,
                                 onHardwareAction = onHardwareAction,
                                 onTimerAlarmAction = onTimerAlarmAction,
-                                onSaveQuickNote = onSaveQuickNote,
+                                onStartTimerPreset = onStartTimerPreset,
+                                onSetAlarmPreset = onSetAlarmPreset,
+                                onOpenClock = onOpenClock,
+                                onSaveLocalNote = onSaveLocalNote,
+                                onDeleteLocalNote = onDeleteLocalNote,
+                                onSendNoteToApp = onSendNoteToApp,
+                                onOpenNotesApp = onOpenNotesApp,
                                 onContactCall = onContactCall,
                                 onContactWhatsApp = onContactWhatsApp,
                                 onContactSms = onContactSms,
@@ -510,7 +543,13 @@ private fun ResultsPanelSection(
     onOpenCalendar: () -> Unit,
     onHardwareAction: (HardwareActionType) -> Unit,
     onTimerAlarmAction: (SmartAnswer.TimerAlarmAnswer) -> Unit,
-    onSaveQuickNote: (String) -> Unit,
+    onStartTimerPreset: (Int) -> Unit,
+    onSetAlarmPreset: (Int, Int) -> Unit,
+    onOpenClock: () -> Unit,
+    onSaveLocalNote: (String) -> Unit,
+    onDeleteLocalNote: (String) -> Unit,
+    onSendNoteToApp: (String) -> Unit,
+    onOpenNotesApp: () -> Unit,
     onContactCall: (ContactItem) -> Unit,
     onContactWhatsApp: (ContactItem) -> Unit,
     onContactSms: (ContactItem) -> Unit,
@@ -528,7 +567,14 @@ private fun ResultsPanelSection(
             onOpenCalendar = onOpenCalendar,
             onHardwareAction = onHardwareAction,
             onTimerAlarmAction = onTimerAlarmAction,
-            onSaveQuickNote = onSaveQuickNote,
+            onStartTimerPreset = onStartTimerPreset,
+            onSetAlarmPreset = onSetAlarmPreset,
+            onOpenClock = onOpenClock,
+            savedNotes = state.savedNotes,
+            onSaveLocalNote = onSaveLocalNote,
+            onDeleteLocalNote = onDeleteLocalNote,
+            onSendNoteToApp = onSendNoteToApp,
+            onOpenNotesApp = onOpenNotesApp,
         )
         if (state.matchedApps.isNotEmpty()) {
             FramelessAppGridPanel(

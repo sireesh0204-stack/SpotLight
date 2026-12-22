@@ -7,6 +7,7 @@ import com.portfolio.spotlight.data.AppRepository
 import com.portfolio.spotlight.data.ContactRepository
 import com.portfolio.spotlight.data.FileMediaRepository
 import com.portfolio.spotlight.data.FxRateRepository
+import com.portfolio.spotlight.data.QuickNoteRepository
 import com.portfolio.spotlight.data.SettingsRepository
 import com.portfolio.spotlight.domain.AppSearchEngine
 import com.portfolio.spotlight.domain.SmartAnswerEngine
@@ -18,6 +19,7 @@ import com.portfolio.spotlight.model.FileItem
 import com.portfolio.spotlight.model.GlassFinish
 import com.portfolio.spotlight.model.LayoutStyle
 import com.portfolio.spotlight.model.MediaItem
+import com.portfolio.spotlight.model.QuickNoteItem
 import com.portfolio.spotlight.model.SearchProvider
 import com.portfolio.spotlight.model.SearchScope
 import com.portfolio.spotlight.model.SmartAnswer
@@ -44,6 +46,7 @@ data class SpotLightUiState(
     val matchedFiles: List<FileItem> = emptyList(),
     val matchedMedia: List<MediaItem> = emptyList(),
     val matchedContacts: List<ContactItem> = emptyList(),
+    val savedNotes: List<QuickNoteItem> = emptyList(),
     val isLoadingLazyScope: Boolean = false,
     val smartAnswer: SmartAnswer? = null,
     val clipboardSuggestion: ClipboardSuggestion? = null,
@@ -65,6 +68,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     private val appRepo = AppRepository(application)
     private val fxRepo = FxRateRepository(application)
     private val contactRepo = ContactRepository(application)
+    private val quickNoteRepo = QuickNoteRepository(application)
     val fileMediaRepo = FileMediaRepository(application)
 
     private val selfPackage = application.packageName
@@ -87,6 +91,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState = MutableStateFlow(
             SpotLightUiState(
                 settings = settingsRepo.settings.value,
+                savedNotes = quickNoteRepo.notes.value,
                 fxRatesLive = cachedLive,
                 hasUsageAccess = appRepo.hasUsageAccess(),
                 hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
@@ -116,8 +121,15 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                         activeScope = validScope,
                         offHomeApps = offHome,
                         matchedContacts = if (next.contactsEnabled) current.matchedContacts else emptyList(),
+                        clipboardSuggestion = if (next.clipboardSuggestionsEnabled) current.clipboardSuggestion else null,
                     )
                 }
+            }
+        }
+
+        viewModelScope.launch {
+            quickNoteRepo.notes.collect { notes ->
+                _uiState.update { it.copy(savedNotes = notes) }
             }
         }
 
@@ -301,6 +313,10 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateClipboard(suggestion: ClipboardSuggestion?) {
+        if (!_uiState.value.settings.clipboardSuggestionsEnabled) {
+            _uiState.update { it.copy(clipboardSuggestion = null) }
+            return
+        }
         _uiState.update { it.copy(clipboardSuggestion = suggestion) }
     }
 
@@ -308,9 +324,25 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(clipboardSuggestion = null) }
     }
 
+    fun saveLocalQuickNote(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        quickNoteRepo.addNote(clean)
+        onQueryChange("notes")
+        showToast("Saved note")
+    }
+
+    fun deleteLocalQuickNote(id: String) {
+        quickNoteRepo.deleteNote(id)
+    }
+
     fun notifyCopied(label: String) {
+        showToast("Copied $label")
+    }
+
+    fun showToast(message: String) {
         toastJob?.cancel()
-        _uiState.update { it.copy(copiedToast = "Copied $label") }
+        _uiState.update { it.copy(copiedToast = message) }
         toastJob = viewModelScope.launch {
             delay(1600)
             _uiState.update { it.copy(copiedToast = null) }
@@ -337,6 +369,12 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     fun setFilesEnabled(enabled: Boolean) = settingsRepo.update { it.copy(filesEnabled = enabled) }
     fun setMediaEnabled(enabled: Boolean) = settingsRepo.update { it.copy(mediaEnabled = enabled) }
     fun setContactsEnabled(enabled: Boolean) = settingsRepo.update { it.copy(contactsEnabled = enabled) }
+    fun setClipboardSuggestionsEnabled(enabled: Boolean) {
+        settingsRepo.update { it.copy(clipboardSuggestionsEnabled = enabled) }
+        if (!enabled) {
+            _uiState.update { it.copy(clipboardSuggestion = null) }
+        }
+    }
     fun setAiProvider(provider: AiProvider) = settingsRepo.update { it.copy(aiProvider = provider) }
     fun setSearchProvider(provider: SearchProvider) = settingsRepo.update { it.copy(searchProvider = provider) }
     fun setShowLensShortcut(show: Boolean) = settingsRepo.update { it.copy(showLensShortcut = show) }

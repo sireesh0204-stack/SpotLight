@@ -34,12 +34,18 @@ object SmartAnswerEngine {
     private val timeSuffixPattern = Regex("""^(.+?)\s+(?:time|clock)$""", RegexOption.IGNORE_CASE)
     private val inDaysPattern = Regex("""^(?:in\s+)?(\d{1,4})\s+days?(?:\s+from\s+(?:now|today))?$""", RegexOption.IGNORE_CASE)
     private val hexColorPattern = Regex("""^(?:color\s+)?#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$""", RegexOption.IGNORE_CASE)
-    private val quickNotePattern = Regex("""^(?:note|notes|todo|remind)\s+(.{2,180})$""", RegexOption.IGNORE_CASE)
-    private val timerPrefixPattern = Regex("""^(?:set\s+)?timer\s+(?:for\s+)?(.+)$""", RegexOption.IGNORE_CASE)
-    private val timerSuffixPattern = Regex("""^(.+?)\s+timer$""", RegexOption.IGNORE_CASE)
+    private val quickNotePattern = Regex("""^(?:note|notes|quick\s+note|todo|remind)\s+(.{1,240})$""", RegexOption.IGNORE_CASE)
+    private val timerPrefixPattern = Regex("""^(?:set\s+)?(?:a\s+)?timer\s+(?:for\s+)?(.+)$""", RegexOption.IGNORE_CASE)
+    private val timerSuffixPattern = Regex("""^(?:(?:set\s+)?(?:a\s+)?)?(.+?)\s+timer$""", RegexOption.IGNORE_CASE)
+    private val timerClockPattern = Regex("""^(\d{1,3}):(\d{2})$""")
+    private val timerBareMinutesPattern = Regex("""^(\d{1,4})$""")
     private val durationPartPattern = Regex("""(\d+)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)""", RegexOption.IGNORE_CASE)
     private val alarmPattern = Regex("""^(?:set\s+)?alarm\s+(?:for\s+|at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$""", RegexOption.IGNORE_CASE)
     private val thousandsCommaPattern = Regex("""(?<=\d),(?=\d{3}(?!\d))""")
+
+    private val bareNoteKeywords = setOf("note", "notes", "quick note", "todo", "todos", "remind")
+    private val bareTimerKeywords = setOf("timer", "timers", "set timer", "countdown")
+    private val bareAlarmKeywords = setOf("alarm", "alarms", "set alarm")
 
     val defaultUsdRates = mapOf(
         "USD" to 1.0,
@@ -324,13 +330,22 @@ object SmartAnswerEngine {
     }
 
     private fun parseQuickNote(query: String): SmartAnswer.QuickNoteAnswer? {
+        val lower = query.lowercase(Locale.US)
+        if (lower in bareNoteKeywords) {
+            return SmartAnswer.QuickNoteAnswer(
+                noteText = "",
+                heroValue = "Quick Notes",
+                subtitle = "Type: note <text> to save",
+                copyValue = "",
+            )
+        }
         val match = quickNotePattern.matchEntire(query) ?: return null
         val text = match.groupValues[1].trim()
-        if (text.length < 2) return null
+        if (text.isEmpty()) return null
         return SmartAnswer.QuickNoteAnswer(
             noteText = text,
             heroValue = text,
-            subtitle = "Send to Keep · Obsidian · Notes",
+            subtitle = "Save in SpotLight or send to Keep",
             copyValue = text,
         )
     }
@@ -400,41 +415,87 @@ object SmartAnswerEngine {
         }
     }
 
+    fun formatTimerDuration(totalSeconds: Int): String {
+        val safe = totalSeconds.coerceAtLeast(0)
+        val hrs = safe / 3600
+        val mins = (safe % 3600) / 60
+        val secs = safe % 60
+        return if (hrs > 0) {
+            String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+        } else {
+            String.format(Locale.US, "%02d:%02d", mins, secs)
+        }
+    }
+
     private fun parseTimerOrAlarm(query: String): SmartAnswer.TimerAlarmAnswer? {
+        val lower = query.lowercase(Locale.US)
+        if (lower in bareTimerKeywords) {
+            return SmartAnswer.TimerAlarmAnswer(
+                isTimer = true,
+                durationSeconds = 300,
+                label = "05:00 Timer",
+                isPromptOnly = true,
+                heroValue = "05:00",
+                subtitle = "Tap a preset or type e.g. timer 5m",
+                copyValue = "05:00",
+            )
+        }
+        if (lower in bareAlarmKeywords) {
+            return SmartAnswer.TimerAlarmAnswer(
+                isTimer = false,
+                hour24 = 7,
+                minute = 0,
+                label = "SpotLight Alarm",
+                isPromptOnly = true,
+                heroValue = "7:00 AM",
+                subtitle = "Tap a preset or type e.g. alarm 7:30 am",
+                copyValue = "7:00 AM",
+            )
+        }
+
         // Timer
         val timerSpec = (timerPrefixPattern.matchEntire(query) ?: timerSuffixPattern.matchEntire(query))
             ?.groupValues?.get(1)?.trim()
         if (!timerSpec.isNullOrBlank()) {
-            val matches = durationPartPattern.findAll(timerSpec).toList()
-            if (matches.isNotEmpty()) {
-                var totalSeconds = 0
-                for (m in matches) {
-                    val value = m.groupValues[1].toIntOrNull() ?: continue
-                    val unit = m.groupValues[2].lowercase(Locale.US)
-                    totalSeconds += when {
-                        unit.startsWith("h") -> value * 3600
-                        unit.startsWith("m") -> value * 60
-                        else -> value
+            var totalSeconds = 0
+            val clockMatch = timerClockPattern.matchEntire(timerSpec)
+            if (clockMatch != null) {
+                val mins = clockMatch.groupValues[1].toIntOrNull()
+                val secs = clockMatch.groupValues[2].toIntOrNull()
+                if (mins != null && secs != null && secs in 0..59) {
+                    totalSeconds = mins * 60 + secs
+                }
+            } else {
+                val matches = durationPartPattern.findAll(timerSpec).toList()
+                if (matches.isNotEmpty()) {
+                    for (m in matches) {
+                        val value = m.groupValues[1].toIntOrNull() ?: continue
+                        val unit = m.groupValues[2].lowercase(Locale.US)
+                        totalSeconds += when {
+                            unit.startsWith("h") -> value * 3600
+                            unit.startsWith("m") -> value * 60
+                            else -> value
+                        }
+                    }
+                } else {
+                    timerBareMinutesPattern.matchEntire(timerSpec)?.let { bare ->
+                        val minutes = bare.groupValues[1].toIntOrNull()
+                        if (minutes != null && minutes in 1..1440) {
+                            totalSeconds = minutes * 60
+                        }
                     }
                 }
-                if (totalSeconds in 1..86400) {
-                    val hrs = totalSeconds / 3600
-                    val mins = (totalSeconds % 3600) / 60
-                    val secs = totalSeconds % 60
-                    val hero = if (hrs > 0) {
-                        String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
-                    } else {
-                        String.format(Locale.US, "%02d:%02d", mins, secs)
-                    }
-                    return SmartAnswer.TimerAlarmAnswer(
-                        isTimer = true,
-                        durationSeconds = totalSeconds,
-                        label = "$hero Timer",
-                        heroValue = hero,
-                        subtitle = "Tap Start Timer to launch Clock",
-                        copyValue = hero,
-                    )
-                }
+            }
+            if (totalSeconds in 1..86400) {
+                val hero = formatTimerDuration(totalSeconds)
+                return SmartAnswer.TimerAlarmAnswer(
+                    isTimer = true,
+                    durationSeconds = totalSeconds,
+                    label = "$hero Timer",
+                    heroValue = hero,
+                    subtitle = "Tap Start Timer to launch Clock",
+                    copyValue = hero,
+                )
             }
         }
 

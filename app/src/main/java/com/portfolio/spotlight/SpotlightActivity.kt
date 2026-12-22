@@ -19,9 +19,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.portfolio.spotlight.data.ShortcutLauncher
+import com.portfolio.spotlight.domain.SmartAnswerEngine
 import com.portfolio.spotlight.model.ClipboardKind
 import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SearchScope
+import com.portfolio.spotlight.model.SmartAnswer
+import com.portfolio.spotlight.service.SpotLightHomeGestureService
 import com.portfolio.spotlight.ui.SpotLightScreen
 import com.portfolio.spotlight.ui.SpotLightViewModel
 import com.portfolio.spotlight.ui.motion.SpotLightMotion
@@ -81,6 +84,31 @@ class SpotlightActivity : ComponentActivity() {
                     val smart = state.smartAnswer
                     val firstApp = state.matchedApps.firstOrNull()
                     when {
+                        smart is SmartAnswer.TimerAlarmAnswer -> {
+                            if (smart.isTimer) {
+                                ShortcutLauncher.startTimer(this, smart.durationSeconds, smart.label)
+                            } else {
+                                ShortcutLauncher.setAlarm(this, smart.hour24, smart.minute, smart.label)
+                            }
+                            finishOverlay()
+                        }
+                        smart is SmartAnswer.QuickNoteAnswer -> {
+                            if (smart.noteText.isNotBlank()) {
+                                viewModel.saveLocalQuickNote(smart.noteText)
+                            } else {
+                                ShortcutLauncher.openNotesApp(this)
+                                finishOverlay()
+                            }
+                        }
+                        smart is SmartAnswer.HardwareActionAnswer -> {
+                            if (smart.actionType == HardwareActionType.FLASHLIGHT) {
+                                val next = ShortcutLauncher.toggleFlashlight(this, state.torchEnabled)
+                                viewModel.setTorchEnabled(next)
+                            } else {
+                                ShortcutLauncher.openHardwareSetting(this, smart.actionType)
+                                finishOverlay()
+                            }
+                        }
                         smart != null -> {
                             ShortcutLauncher.copyToClipboard(this, "SpotLight", smart.copyValue)
                             viewModel.notifyCopied(smart.copyValue)
@@ -185,8 +213,27 @@ class SpotlightActivity : ComponentActivity() {
                     }
                     finishOverlay()
                 },
-                onSaveQuickNote = { text ->
+                onStartTimerPreset = { seconds ->
+                    val label = "${SmartAnswerEngine.formatTimerDuration(seconds)} Timer"
+                    ShortcutLauncher.startTimer(this, seconds, label)
+                    finishOverlay()
+                },
+                onSetAlarmPreset = { hour, minute ->
+                    ShortcutLauncher.setAlarm(this, hour, minute, "SpotLight Alarm")
+                    finishOverlay()
+                },
+                onOpenClock = {
+                    ShortcutLauncher.openClockApp(this)
+                    finishOverlay()
+                },
+                onSaveLocalNote = viewModel::saveLocalQuickNote,
+                onDeleteLocalNote = viewModel::deleteLocalQuickNote,
+                onSendNoteToApp = { text ->
                     ShortcutLauncher.saveQuickNote(this, text)
+                    finishOverlay()
+                },
+                onOpenNotesApp = {
+                    ShortcutLauncher.openNotesApp(this)
                     finishOverlay()
                 },
                 onContactCall = { contact ->
@@ -216,6 +263,7 @@ class SpotlightActivity : ComponentActivity() {
                 onToggleFilesEnabled = viewModel::setFilesEnabled,
                 onToggleMediaEnabled = viewModel::setMediaEnabled,
                 onToggleContactsEnabled = viewModel::setContactsEnabled,
+                onToggleClipboardEnabled = viewModel::setClipboardSuggestionsEnabled,
                 onSelectAiProvider = viewModel::setAiProvider,
                 onSelectSearchProvider = viewModel::setSearchProvider,
                 onToggleLensShortcut = viewModel::setShowLensShortcut,
@@ -267,7 +315,11 @@ class SpotlightActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            viewModel.updateClipboard(ShortcutLauncher.readClipboardSuggestion(this))
+            if (viewModel.uiState.value.settings.clipboardSuggestionsEnabled) {
+                viewModel.updateClipboard(ShortcutLauncher.readClipboardSuggestion(this))
+            } else {
+                viewModel.updateClipboard(null)
+            }
         }
     }
 
@@ -279,8 +331,14 @@ class SpotlightActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        SpotLightHomeGestureService.setSpotLightForeground(true)
         viewModel.refreshAppsAndPermissions()
         showIme()
+    }
+
+    override fun onPause() {
+        SpotLightHomeGestureService.setSpotLightForeground(false)
+        super.onPause()
     }
 
     override fun onDestroy() {
