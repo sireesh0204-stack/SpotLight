@@ -1,0 +1,18 @@
+﻿# Shared harness mount (junction - never commit)
+harness/
+
+# Build artifacts & caches
+build/
+.gradle/
+out/
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
+*.log
+
+# Local-only material
+backup/
+shots/
+*.apk
+*.idsig
