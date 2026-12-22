@@ -38,11 +38,6 @@ class SpotlightActivity : ComponentActivity() {
         // Edge-to-edge live translucent window over the home screen
         // Keep manifest's stateAlwaysVisible|adjustResize intact (do not overwrite softInputMode)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.setBackgroundBlurRadius(SpotLightMotion.BackdropBlurRadiusPx)
-        window.attributes = window.attributes.apply {
-            blurBehindRadius = SpotLightMotion.BackdropBlurRadiusPx
-        }
         crossWindowBlurEnabled = try {
             windowManager.isCrossWindowBlurEnabled
         } catch (_: Throwable) {
@@ -172,6 +167,18 @@ class SpotlightActivity : ComponentActivity() {
                     ShortcutLauncher.openAllFilesAccessSettings(this)
                 },
             )
+        }
+
+        // Apply live window blur only after setContent installs PhoneWindow.mDecor (BUG-001)
+        try {
+            window.decorView
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.setBackgroundBlurRadius(SpotLightMotion.BackdropBlurRadiusPx)
+            window.attributes = window.attributes.apply {
+                blurBehindRadius = SpotLightMotion.BackdropBlurRadiusPx
+            }
+        } catch (_: Throwable) {
+            crossWindowBlurEnabled = false
         }
     }
 
