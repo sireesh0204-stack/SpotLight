@@ -108,11 +108,29 @@ enum class SearchScope(val label: String) {
     MEDIA("Media"),
 }
 
+enum class ClipboardKind {
+    URL,
+    PHONE,
+    TEXT,
+}
+
+enum class HardwareActionType {
+    FLASHLIGHT,
+    WIFI,
+    BLUETOOTH,
+    HOTSPOT,
+    DND,
+    BRIGHTNESS,
+    BATTERY,
+    SOUND,
+}
+
 data class SpotLightSettings(
     val finish: GlassFinish = GlassFinish.TITANIUM,
     val layoutStyle: LayoutStyle = LayoutStyle.TITANIUM_ISLAND,
     val filesEnabled: Boolean = true,
     val mediaEnabled: Boolean = true,
+    val contactsEnabled: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val searchProvider: SearchProvider = SearchProvider.GOOGLE,
     val showLensShortcut: Boolean = true,
@@ -151,6 +169,18 @@ data class MediaItem(
     val uri: Uri,
 )
 
+data class ContactItem(
+    val id: Long,
+    val name: String,
+    val phoneNumber: String,
+)
+
+data class ClipboardSuggestion(
+    val rawText: String,
+    val displaySnippet: String,
+    val kind: ClipboardKind,
+)
+
 sealed interface SmartAnswer {
     val eyebrow: String
     val heroValue: String
@@ -164,11 +194,12 @@ sealed interface SmartAnswer {
         val toCode: String,
         val converted: Double,
         val rate: Double,
+        val isLive: Boolean = false,
         override val heroValue: String,
         override val subtitle: String,
         override val copyValue: String,
     ) : SmartAnswer {
-        override val eyebrow: String get() = "Currency · Ref"
+        override val eyebrow: String get() = if (isLive) "Currency · Live" else "Currency · Ref"
     }
 
     data class TipSplitAnswer(
@@ -252,5 +283,49 @@ sealed interface SmartAnswer {
         override val copyValue: String,
     ) : SmartAnswer {
         override val eyebrow: String get() = weekLabel
+    }
+
+    data class HardwareActionAnswer(
+        val actionType: HardwareActionType,
+        val actionLabel: String,
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer {
+        override val eyebrow: String get() = "Quick Control"
+    }
+
+    data class TimerAlarmAnswer(
+        val isTimer: Boolean,
+        val durationSeconds: Int = 0,
+        val hour24: Int = 0,
+        val minute: Int = 0,
+        val label: String = "",
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer {
+        override val eyebrow: String get() = if (isTimer) "Timer · Instant" else "Alarm · Instant"
+    }
+
+    data class ColorSwatchAnswer(
+        val hexCode: String,
+        val argbInt: Int,
+        val rgbText: String,
+        val hslText: String,
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer {
+        override val eyebrow: String get() = "Color · Swatch"
+    }
+
+    data class QuickNoteAnswer(
+        val noteText: String,
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer {
+        override val eyebrow: String get() = "Quick Note"
     }
 }

@@ -1,5 +1,6 @@
 package com.portfolio.spotlight.domain
 
+import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SmartAnswer
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -9,10 +10,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 object SmartAnswerEngine {
@@ -20,17 +25,23 @@ object SmartAnswerEngine {
     private val tipPattern1 = Regex("""^(\d+(?:\.\d+)?)\s*%\s*tip\s+(?:on\s+)?[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$""", RegexOption.IGNORE_CASE)
     private val tipPattern2 = Regex("""^tip\s+(\d+(?:\.\d+)?)\s*%\s*(?:on\s+)?[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$""", RegexOption.IGNORE_CASE)
     private val pctOfPattern = Regex("""^(\d+(?:\.\d+)?)\s*%\s+of\s+[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$""", RegexOption.IGNORE_CASE)
-    private val conversionPattern = Regex("""^(-?\d+(?:,\d{3})*(?:\.\d+)?)\s*([a-zA-Z°\$₹€£¥]{1,10})\s+(?:to|in)\s+([a-zA-Z°\$₹€£¥]{1,10})$""", RegexOption.IGNORE_CASE)
+    private val conversionPattern = Regex("""^(-?\d+(?:,\d{3})*(?:\.\d+)?)\s*([a-zA-Z°/\$₹€£¥0-9]{1,10})\s+(?:to|in)\s+([a-zA-Z°/\$₹€£¥0-9]{1,10})$""", RegexOption.IGNORE_CASE)
     private val currencyPairNoKeyword = Regex("""^([\$₹€£¥])?\s*(\d+(?:,\d{3})*(?:\.\d+)?)?\s*([a-zA-Z\$₹€£¥]{1,10})\s+(?:(?:to|in)\b\s*|->\s*|=\s*)?([a-zA-Z\$₹€£¥]{1,10})$""", RegexOption.IGNORE_CASE)
     private val symbolAmountToCurrency = Regex("""^([\$₹€£¥])\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s+(?:(?:to|in)\b\s*|->\s*|=\s*)?([a-zA-Z\$₹€£¥]{1,10}))?$""", RegexOption.IGNORE_CASE)
+    private val trailingSymbolCurrency = Regex("""^(\d+(?:,\d{3})*(?:\.\d+)?)\s*([\$₹€£¥])(?:\s+(?:(?:to|in)\b\s*|->\s*|=\s*)?([a-zA-Z\$₹€£¥]{1,10}))?$""", RegexOption.IGNORE_CASE)
     private val singleAmountCurrency = Regex("""^(\d+(?:,\d{3})*(?:\.\d+)?)\s*([a-zA-Z\$₹€£¥]{1,10})$""", RegexOption.IGNORE_CASE)
     private val timePrefixPattern = Regex("""^(?:current\s+time\s+in|time\s+in|time\s+at|time|clock)\s+(.+)$""", RegexOption.IGNORE_CASE)
     private val timeSuffixPattern = Regex("""^(.+?)\s+(?:time|clock)$""", RegexOption.IGNORE_CASE)
     private val inDaysPattern = Regex("""^(?:in\s+)?(\d{1,4})\s+days?(?:\s+from\s+(?:now|today))?$""", RegexOption.IGNORE_CASE)
+    private val hexColorPattern = Regex("""^(?:color\s+)?#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$""", RegexOption.IGNORE_CASE)
+    private val quickNotePattern = Regex("""^(?:note|notes|todo|remind)\s+(.{2,180})$""", RegexOption.IGNORE_CASE)
+    private val timerPrefixPattern = Regex("""^(?:set\s+)?timer\s+(?:for\s+)?(.+)$""", RegexOption.IGNORE_CASE)
+    private val timerSuffixPattern = Regex("""^(.+?)\s+timer$""", RegexOption.IGNORE_CASE)
+    private val durationPartPattern = Regex("""(\d+)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)""", RegexOption.IGNORE_CASE)
+    private val alarmPattern = Regex("""^(?:set\s+)?alarm\s+(?:for\s+|at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$""", RegexOption.IGNORE_CASE)
     private val thousandsCommaPattern = Regex("""(?<=\d),(?=\d{3}(?!\d))""")
 
-    // Built-in offline reference rates relative to 1 USD (marked clearly as Ref rates)
-    private val usdRates = mapOf(
+    val defaultUsdRates = mapOf(
         "USD" to 1.0,
         "INR" to 84.20,
         "EUR" to 0.92,
@@ -92,10 +103,36 @@ object SmartAnswerEngine {
         "tb" to 1024.0 * 1024.0,
     )
 
+    private val speedToMps = mapOf(
+        "mps" to 1.0, "m/s" to 1.0,
+        "kmh" to 1.0 / 3.6, "kph" to 1.0 / 3.6, "km/h" to 1.0 / 3.6,
+        "mph" to 0.44704,
+        "kt" to 0.514444, "knot" to 0.514444, "knots" to 0.514444,
+    )
+
+    private val areaToSqm = mapOf(
+        "sqm" to 1.0, "m2" to 1.0,
+        "sqft" to 0.092903, "sf" to 0.092903, "ft2" to 0.092903,
+        "acre" to 4046.8564, "acres" to 4046.8564,
+        "ha" to 10000.0, "hectare" to 10000.0, "hectares" to 10000.0,
+    )
+
+    private val volumeToLiters = mapOf(
+        "l" to 1.0, "liter" to 1.0, "liters" to 1.0, "litre" to 1.0, "litres" to 1.0,
+        "ml" to 0.001,
+        "gal" to 3.78541, "gallon" to 3.78541, "gallons" to 3.78541,
+        "oz" to 0.0295735, "floz" to 0.0295735,
+        "cup" to 0.236588, "cups" to 0.236588,
+    )
+
     private data class CityZone(val label: String, val zoneId: String)
 
     private val cityZones = mapOf(
         // Americas
+        "us" to CityZone("New York (US)", "America/New_York"),
+        "usa" to CityZone("New York (US)", "America/New_York"),
+        "america" to CityZone("New York (US)", "America/New_York"),
+        "united states" to CityZone("New York (US)", "America/New_York"),
         "new york" to CityZone("New York", "America/New_York"),
         "ny" to CityZone("New York", "America/New_York"),
         "nyc" to CityZone("New York", "America/New_York"),
@@ -104,6 +141,7 @@ object SmartAnswerEngine {
         "boston" to CityZone("Boston", "America/New_York"),
         "miami" to CityZone("Miami", "America/New_York"),
         "toronto" to CityZone("Toronto", "America/Toronto"),
+        "canada" to CityZone("Toronto", "America/Toronto"),
         "chicago" to CityZone("Chicago", "America/Chicago"),
         "cst" to CityZone("CST", "America/Chicago"),
         "dallas" to CityZone("Dallas", "America/Chicago"),
@@ -119,6 +157,7 @@ object SmartAnswerEngine {
         "pst" to CityZone("PST", "America/Los_Angeles"),
         "pdt" to CityZone("PDT", "America/Los_Angeles"),
         // Europe
+        "europe" to CityZone("Berlin", "Europe/Berlin"),
         "london" to CityZone("London", "Europe/London"),
         "uk" to CityZone("London", "Europe/London"),
         "dublin" to CityZone("Dublin", "Europe/Dublin"),
@@ -155,10 +194,15 @@ object SmartAnswerEngine {
         "bangkok" to CityZone("Bangkok", "Asia/Bangkok"),
         "hong kong" to CityZone("Hong Kong", "Asia/Hong_Kong"),
         "hk" to CityZone("Hong Kong", "Asia/Hong_Kong"),
+        "china" to CityZone("Shanghai", "Asia/Shanghai"),
+        "beijing" to CityZone("Beijing", "Asia/Shanghai"),
+        "shanghai" to CityZone("Shanghai", "Asia/Shanghai"),
         "tokyo" to CityZone("Tokyo", "Asia/Tokyo"),
         "japan" to CityZone("Tokyo", "Asia/Tokyo"),
         "jst" to CityZone("Tokyo", "Asia/Tokyo"),
         "seoul" to CityZone("Seoul", "Asia/Seoul"),
+        "korea" to CityZone("Seoul", "Asia/Seoul"),
+        "australia" to CityZone("Sydney", "Australia/Sydney"),
         "sydney" to CityZone("Sydney", "Australia/Sydney"),
         "melbourne" to CityZone("Melbourne", "Australia/Melbourne"),
         "aest" to CityZone("AEST", "Australia/Sydney"),
@@ -170,11 +214,12 @@ object SmartAnswerEngine {
     )
 
     private val worldClockKeywords = setOf(
-        "world clock", "worldclock", "world time", "worldtime", "clocks",
+        "time", "clock", "time now", "current time", "world clock", "worldclock", "world time", "worldtime", "clocks",
     )
 
     private val currencyKeywords = setOf(
-        "currency", "exchange", "fx", "usd rate", "dollar rate", "forex",
+        "currency", "currency exchange", "currency converter", "exchange", "exchange rate",
+        "exchange rates", "fx", "forex", "usd rate", "dollar rate", "rupee rate", "euro rate",
     )
 
     private val defaultBoardCities = listOf(
@@ -188,17 +233,24 @@ object SmartAnswerEngine {
         rawQuery: String,
         tipSplitDivisor: Int = 2,
         currencySwapped: Boolean = false,
+        rates: Map<String, Double> = defaultUsdRates,
+        ratesLive: Boolean = false,
+        torchEnabled: Boolean = false,
         now: Instant = Instant.now(),
         localZone: ZoneId = ZoneId.systemDefault(),
     ): SmartAnswer? {
         val query = rawQuery.trim()
         if (query.length < 2) return null
 
+        parseHexColor(query)?.let { return it }
+        parseQuickNote(query)?.let { return it }
+        parseHardwareAction(query, torchEnabled)?.let { return it }
+        parseTimerOrAlarm(query)?.let { return it }
         parseCalendar(query, now, localZone)?.let { return it }
         parseWorldClockBoard(query, now, localZone)?.let { return it }
         parseTip(query, tipSplitDivisor)?.let { return it }
         parseWorldTime(query, now, localZone)?.let { return it }
-        parseCurrencyFlexible(query, currencySwapped)?.let { return it }
+        parseCurrencyFlexible(query, currencySwapped, rates, ratesLive)?.let { return it }
         parseUnitConversion(query)?.let { return it }
         parsePercentOf(query)?.let { return it }
         parseArithmetic(query)?.let { return it }
@@ -227,6 +279,204 @@ object SmartAnswerEngine {
             subtitle = "Total \$$totalText · Per person \$$perPersonText",
             copyValue = tipText,
         )
+    }
+
+    private fun parseHexColor(query: String): SmartAnswer.ColorSwatchAnswer? {
+        val match = hexColorPattern.matchEntire(query) ?: return null
+        val rawHex = match.groupValues[1].uppercase(Locale.US)
+        val fullHex = if (rawHex.length == 3) {
+            "${rawHex[0]}${rawHex[0]}${rawHex[1]}${rawHex[1]}${rawHex[2]}${rawHex[2]}"
+        } else {
+            rawHex
+        }
+        val r = fullHex.substring(0, 2).toInt(16)
+        val g = fullHex.substring(2, 4).toInt(16)
+        val b = fullHex.substring(4, 6).toInt(16)
+        val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+        val rf = r / 255.0
+        val gf = g / 255.0
+        val bf = b / 255.0
+        val maxC = max(rf, max(gf, bf))
+        val minC = min(rf, min(gf, bf))
+        val l = (maxC + minC) / 2.0
+        val d = maxC - minC
+        val s = if (d == 0.0) 0.0 else d / (1.0 - abs(2.0 * l - 1.0))
+        val h = when {
+            d == 0.0 -> 0.0
+            maxC == rf -> 60.0 * (((gf - bf) / d) % 6.0)
+            maxC == gf -> 60.0 * (((bf - rf) / d) + 2.0)
+            else -> 60.0 * (((rf - gf) / d) + 4.0)
+        }.let { if (it < 0.0) it + 360.0 else it }
+
+        val hexLabel = "#$fullHex"
+        val rgbText = "RGB($r, $g, $b)"
+        val hslText = "HSL(${h.roundToInt()}°, ${(s * 100).roundToInt()}%, ${(l * 100).roundToInt()}%)"
+        return SmartAnswer.ColorSwatchAnswer(
+            hexCode = hexLabel,
+            argbInt = argb,
+            rgbText = rgbText,
+            hslText = hslText,
+            heroValue = hexLabel,
+            subtitle = "$rgbText · $hslText",
+            copyValue = hexLabel,
+        )
+    }
+
+    private fun parseQuickNote(query: String): SmartAnswer.QuickNoteAnswer? {
+        val match = quickNotePattern.matchEntire(query) ?: return null
+        val text = match.groupValues[1].trim()
+        if (text.length < 2) return null
+        return SmartAnswer.QuickNoteAnswer(
+            noteText = text,
+            heroValue = text,
+            subtitle = "Send to Keep · Obsidian · Notes",
+            copyValue = text,
+        )
+    }
+
+    private fun parseHardwareAction(
+        query: String,
+        torchEnabled: Boolean,
+    ): SmartAnswer.HardwareActionAnswer? {
+        return when (query.lowercase(Locale.US)) {
+            "torch", "flash", "flashlight" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.FLASHLIGHT,
+                actionLabel = if (torchEnabled) "Turn Off" else "Turn On",
+                heroValue = if (torchEnabled) "Flashlight On" else "Flashlight Off",
+                subtitle = "Camera LED · Tap to toggle",
+                copyValue = if (torchEnabled) "on" else "off",
+            )
+            "wifi", "wi-fi" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.WIFI,
+                actionLabel = "Open Panel",
+                heroValue = "Wi-Fi & Internet",
+                subtitle = "Quick connectivity panel",
+                copyValue = "wifi",
+            )
+            "bluetooth", "bt" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.BLUETOOTH,
+                actionLabel = "Open",
+                heroValue = "Bluetooth",
+                subtitle = "Paired devices & audio",
+                copyValue = "bluetooth",
+            )
+            "hotspot" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.HOTSPOT,
+                actionLabel = "Open",
+                heroValue = "Hotspot & Tethering",
+                subtitle = "Wireless sharing settings",
+                copyValue = "hotspot",
+            )
+            "dnd", "do not disturb", "silent" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.DND,
+                actionLabel = "Open",
+                heroValue = "Sound & DND",
+                subtitle = "Alerts and quiet mode",
+                copyValue = "dnd",
+            )
+            "brightness", "display" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.BRIGHTNESS,
+                actionLabel = "Open",
+                heroValue = "Display & Brightness",
+                subtitle = "Screen and refresh settings",
+                copyValue = "brightness",
+            )
+            "battery" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.BATTERY,
+                actionLabel = "Open",
+                heroValue = "Battery",
+                subtitle = "Usage and charging details",
+                copyValue = "battery",
+            )
+            "sound", "volume" -> SmartAnswer.HardwareActionAnswer(
+                actionType = HardwareActionType.SOUND,
+                actionLabel = "Open",
+                heroValue = "Sound & Volume",
+                subtitle = "Media, ring and vibration",
+                copyValue = "sound",
+            )
+            else -> null
+        }
+    }
+
+    private fun parseTimerOrAlarm(query: String): SmartAnswer.TimerAlarmAnswer? {
+        // Timer
+        val timerSpec = (timerPrefixPattern.matchEntire(query) ?: timerSuffixPattern.matchEntire(query))
+            ?.groupValues?.get(1)?.trim()
+        if (!timerSpec.isNullOrBlank()) {
+            val matches = durationPartPattern.findAll(timerSpec).toList()
+            if (matches.isNotEmpty()) {
+                var totalSeconds = 0
+                for (m in matches) {
+                    val value = m.groupValues[1].toIntOrNull() ?: continue
+                    val unit = m.groupValues[2].lowercase(Locale.US)
+                    totalSeconds += when {
+                        unit.startsWith("h") -> value * 3600
+                        unit.startsWith("m") -> value * 60
+                        else -> value
+                    }
+                }
+                if (totalSeconds in 1..86400) {
+                    val hrs = totalSeconds / 3600
+                    val mins = (totalSeconds % 3600) / 60
+                    val secs = totalSeconds % 60
+                    val hero = if (hrs > 0) {
+                        String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+                    } else {
+                        String.format(Locale.US, "%02d:%02d", mins, secs)
+                    }
+                    return SmartAnswer.TimerAlarmAnswer(
+                        isTimer = true,
+                        durationSeconds = totalSeconds,
+                        label = "$hero Timer",
+                        heroValue = hero,
+                        subtitle = "Tap Start Timer to launch Clock",
+                        copyValue = hero,
+                    )
+                }
+            }
+        }
+
+        // Alarm
+        alarmPattern.matchEntire(query)?.let { m ->
+            val rawHour = m.groupValues[1].toIntOrNull() ?: return null
+            val minute = if (m.groupValues[2].isNotBlank()) m.groupValues[2].toIntOrNull() ?: return null else 0
+            val amPm = m.groupValues[3].lowercase(Locale.US)
+            if (minute !in 0..59) return null
+            val hour24 = when {
+                amPm == "am" -> {
+                    if (rawHour !in 1..12) return null
+                    if (rawHour == 12) 0 else rawHour
+                }
+                amPm == "pm" -> {
+                    if (rawHour !in 1..12) return null
+                    if (rawHour == 12) 12 else rawHour + 12
+                }
+                else -> {
+                    if (rawHour !in 0..23) return null
+                    rawHour
+                }
+            }
+            val displayHour = when {
+                hour24 == 0 -> 12
+                hour24 > 12 -> hour24 - 12
+                else -> hour24
+            }
+            val suffix = if (hour24 < 12) "AM" else "PM"
+            val hero = String.format(Locale.US, "%d:%02d %s", displayHour, minute, suffix)
+            return SmartAnswer.TimerAlarmAnswer(
+                isTimer = false,
+                hour24 = hour24,
+                minute = minute,
+                label = "SpotLight Alarm",
+                heroValue = hero,
+                subtitle = "Tap Set Alarm to confirm in Clock",
+                copyValue = hero,
+            )
+        }
+
+        return null
     }
 
     private fun parseCalendar(
@@ -265,7 +515,7 @@ object SmartAnswerEngine {
         val monthYearFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
         val dayTitle = targetDate.format(dayTitleFmt)
         val monthYear = targetDate.format(monthYearFmt)
-        val deltaDays = java.time.temporal.ChronoUnit.DAYS.between(today, targetDate)
+        val deltaDays = ChronoUnit.DAYS.between(today, targetDate)
         val deltaLabel = when (deltaDays) {
             0L -> "Today"
             1L -> "Tomorrow"
@@ -336,22 +586,46 @@ object SmartAnswerEngine {
         )
     }
 
-    private fun parseCurrencyFlexible(query: String, swapped: Boolean): SmartAnswer.CurrencyAnswer? {
+    private fun parseCurrencyFlexible(
+        query: String,
+        swapped: Boolean,
+        rates: Map<String, Double>,
+        ratesLive: Boolean,
+    ): SmartAnswer.CurrencyAnswer? {
         val lower = query.lowercase(Locale.US)
 
-        // Bare keyword: "currency", "exchange", "fx"
+        // Keyword triggers: "currency", "currency exchange", "exchange", "fx", etc.
         if (lower in currencyKeywords) {
-            return buildCurrencyAnswer(1.0, "USD", "INR", swapped)
+            return buildCurrencyAnswer(1.0, "USD", "INR", swapped, rates, ratesLive)
         }
 
-        // Symbol-first: "$450", "$450 to inr", "€100 inr"
+        // Bare currency code/alias: "usd", "eur", "dollar", "inr", etc.
+        resolveCurrency(lower)?.let { from ->
+            // Avoid hijacking "us" alone if user searches apps starting with "us" unless exact alias
+            if (lower != "us") {
+                val to = if (from == "INR") "USD" else "INR"
+                return buildCurrencyAnswer(1.0, from, to, swapped, rates, ratesLive)
+            }
+        }
+
+        // Leading symbol: "$450", "$450 to inr", "€100 inr"
         symbolAmountToCurrency.matchEntire(query)?.let { m ->
             val from = resolveCurrency(m.groupValues[1]) ?: return@let
             val amount = stripThousands(m.groupValues[2]).toDoubleOrNull() ?: return@let
             val rawTo = m.groupValues[3]
             val to = if (rawTo.isNotBlank()) resolveCurrency(rawTo) ?: return@let
             else if (from == "INR") "USD" else "INR"
-            if (from != to) return buildCurrencyAnswer(amount, from, to, swapped)
+            if (from != to) return buildCurrencyAnswer(amount, from, to, swapped, rates, ratesLive)
+        }
+
+        // Trailing symbol: "100$ to inr", "100$", "500₹ to usd"
+        trailingSymbolCurrency.matchEntire(query)?.let { m ->
+            val amount = stripThousands(m.groupValues[1]).toDoubleOrNull() ?: return@let
+            val from = resolveCurrency(m.groupValues[2]) ?: return@let
+            val rawTo = m.groupValues[3]
+            val to = if (rawTo.isNotBlank()) resolveCurrency(rawTo) ?: return@let
+            else if (from == "INR") "USD" else "INR"
+            if (from != to) return buildCurrencyAnswer(amount, from, to, swapped, rates, ratesLive)
         }
 
         // Pair with optional amount & optional "to"/"in": "usd to inr", "450 usd inr", "1,000 dollars to rupees"
@@ -364,7 +638,7 @@ object SmartAnswerEngine {
             val to = resolveCurrency(tok2)
             if (from != null && to != null && from != to && (sym.isBlank() || tok1.isNotBlank())) {
                 val amount = if (amtStr.isNotBlank()) stripThousands(amtStr).toDoubleOrNull() ?: return@let else 1.0
-                return buildCurrencyAnswer(amount, from, to, swapped)
+                return buildCurrencyAnswer(amount, from, to, swapped, rates, ratesLive)
             }
         }
 
@@ -373,7 +647,7 @@ object SmartAnswerEngine {
             val amount = stripThousands(m.groupValues[1]).toDoubleOrNull() ?: return@let
             val from = resolveCurrency(m.groupValues[2]) ?: return@let
             val to = if (from == "INR") "USD" else "INR"
-            return buildCurrencyAnswer(amount, from, to, swapped)
+            return buildCurrencyAnswer(amount, from, to, swapped, rates, ratesLive)
         }
 
         return null
@@ -387,10 +661,14 @@ object SmartAnswerEngine {
         fromCode: String,
         toCode: String,
         swapped: Boolean,
+        rates: Map<String, Double>,
+        ratesLive: Boolean,
     ): SmartAnswer.CurrencyAnswer {
         val activeFrom = if (swapped) toCode else fromCode
         val activeTo = if (swapped) fromCode else toCode
-        val rate = usdRates.getValue(activeTo) / usdRates.getValue(activeFrom)
+        val fromRate = rates[activeFrom] ?: defaultUsdRates.getValue(activeFrom)
+        val toRate = rates[activeTo] ?: defaultUsdRates.getValue(activeTo)
+        val rate = toRate / fromRate
         val converted = amount * rate
         val symbol = currencySymbols[activeTo] ?: "$activeTo "
         val formattedValue = formatCurrency(converted)
@@ -401,6 +679,7 @@ object SmartAnswerEngine {
             toCode = activeTo,
             converted = converted,
             rate = rate,
+            isLive = ratesLive,
             heroValue = "$symbol $formattedValue".replace("  ", " "),
             subtitle = "${formatNumber(amount)} $activeFrom · 1 $activeFrom = $rateFormatted $activeTo",
             copyValue = formattedValue,
@@ -413,7 +692,6 @@ object SmartAnswerEngine {
         val rawFrom = match.groupValues[2].replace("°", "")
         val rawTo = match.groupValues[3].replace("°", "")
 
-        // Skip currency pairs handled above
         if (resolveCurrency(rawFrom) != null && resolveCurrency(rawTo) != null) return null
 
         val fromLower = rawFrom.lowercase(Locale.US)
@@ -437,6 +715,24 @@ object SmartAnswerEngine {
             val formatted = formatNumber(converted)
             val upTo = toLower.uppercase(Locale.US)
             return SmartAnswer.UnitAnswer(amount, fromLower.uppercase(Locale.US), upTo, converted, "$formatted $upTo", "${formatNumber(amount)} ${fromLower.uppercase(Locale.US)}", formatted)
+        }
+
+        if (fromLower in speedToMps && toLower in speedToMps) {
+            val converted = (amount * speedToMps.getValue(fromLower)) / speedToMps.getValue(toLower)
+            val formatted = formatNumber(converted)
+            return SmartAnswer.UnitAnswer(amount, fromLower, toLower, converted, "$formatted $toLower", "${formatNumber(amount)} $fromLower", formatted)
+        }
+
+        if (fromLower in areaToSqm && toLower in areaToSqm) {
+            val converted = (amount * areaToSqm.getValue(fromLower)) / areaToSqm.getValue(toLower)
+            val formatted = formatNumber(converted)
+            return SmartAnswer.UnitAnswer(amount, fromLower, toLower, converted, "$formatted $toLower", "${formatNumber(amount)} $fromLower", formatted)
+        }
+
+        if (fromLower in volumeToLiters && toLower in volumeToLiters) {
+            val converted = (amount * volumeToLiters.getValue(fromLower)) / volumeToLiters.getValue(toLower)
+            val formatted = formatNumber(converted)
+            return SmartAnswer.UnitAnswer(amount, fromLower, toLower, converted, "$formatted $toLower", "${formatNumber(amount)} $fromLower", formatted)
         }
 
         val tempUnits = setOf("c", "f", "k")

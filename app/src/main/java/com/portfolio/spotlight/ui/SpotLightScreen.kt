@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,15 +32,21 @@ import androidx.compose.ui.unit.dp
 import com.portfolio.spotlight.data.FileMediaRepository
 import com.portfolio.spotlight.model.AiProvider
 import com.portfolio.spotlight.model.AppItem
+import com.portfolio.spotlight.model.ClipboardSuggestion
+import com.portfolio.spotlight.model.ContactItem
 import com.portfolio.spotlight.model.FileItem
 import com.portfolio.spotlight.model.GlassFinish
+import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.LayoutStyle
 import com.portfolio.spotlight.model.MediaItem
 import com.portfolio.spotlight.model.SearchProvider
 import com.portfolio.spotlight.model.SearchScope
+import com.portfolio.spotlight.model.SmartAnswer
 import com.portfolio.spotlight.ui.components.ActiveAiSearchRow
+import com.portfolio.spotlight.ui.components.ClipboardQuickChip
 import com.portfolio.spotlight.ui.components.CompactIslandAppRibbon
 import com.portfolio.spotlight.ui.components.CompactSmartAnswerRibbon
+import com.portfolio.spotlight.ui.components.ContactQuickStrip
 import com.portfolio.spotlight.ui.components.FilesResultPanel
 import com.portfolio.spotlight.ui.components.FramelessAppGridPanel
 import com.portfolio.spotlight.ui.components.HeroSearchBar
@@ -54,7 +59,6 @@ import com.portfolio.spotlight.ui.components.ScopeSwitcherRow
 import com.portfolio.spotlight.ui.components.SettingsSheet
 import com.portfolio.spotlight.ui.components.SmartAnswerHeroCard
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
-import com.portfolio.spotlight.ui.motion.SpotLightMotion
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightSkins
 import com.portfolio.spotlight.ui.theme.SpotLightSpacing
@@ -86,10 +90,19 @@ fun SpotLightScreen(
     onSelectTipSplit: (Int) -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCalendar: () -> Unit = {},
+    onHardwareAction: (HardwareActionType) -> Unit = {},
+    onTimerAlarmAction: (SmartAnswer.TimerAlarmAnswer) -> Unit = {},
+    onSaveQuickNote: (String) -> Unit = {},
+    onContactCall: (ContactItem) -> Unit = {},
+    onContactWhatsApp: (ContactItem) -> Unit = {},
+    onContactSms: (ContactItem) -> Unit = {},
+    onClipboardAction: (ClipboardSuggestion) -> Unit = {},
+    onClipboardDismiss: () -> Unit = {},
     onSelectFinish: (GlassFinish) -> Unit,
     onSelectLayout: (LayoutStyle) -> Unit,
     onToggleFilesEnabled: (Boolean) -> Unit,
     onToggleMediaEnabled: (Boolean) -> Unit,
+    onToggleContactsEnabled: (Boolean) -> Unit,
     onSelectAiProvider: (AiProvider) -> Unit,
     onSelectSearchProvider: (SearchProvider) -> Unit,
     onToggleLensShortcut: (Boolean) -> Unit,
@@ -97,6 +110,8 @@ fun SpotLightScreen(
     onToggleOffHomeFrequent: (Boolean) -> Unit,
     onToggleHomeExcluded: (String) -> Unit,
     onRequestMediaPermission: () -> Unit,
+    onRequestContactsPermission: () -> Unit,
+    onOpenHomeGestureSettings: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
@@ -157,7 +172,6 @@ fun SpotLightScreen(
                 }
             }
 
-            // Main overlay content (blocks backdrop click)
             val contentModifier = Modifier
                 .fillMaxWidth()
                 .clickable(
@@ -182,9 +196,12 @@ fun SpotLightScreen(
                         settings = state.settings,
                         hasUsageAccess = state.hasUsageAccess,
                         hasAllFilesAccess = state.hasAllFilesAccess,
+                        hasContactsPermission = state.hasContactsPermission,
+                        hasHomeGestureEnabled = state.hasHomeGestureEnabled,
                         onClose = { onSetShowSettings(false) },
                         onToggleFiles = onToggleFilesEnabled,
                         onToggleMedia = onToggleMediaEnabled,
+                        onToggleContacts = onToggleContactsEnabled,
                         onSelectAi = onSelectAiProvider,
                         onSelectSearch = onSelectSearchProvider,
                         onSelectLayout = onSelectLayout,
@@ -193,7 +210,9 @@ fun SpotLightScreen(
                         onToggleOffHome = onToggleOffHomeFrequent,
                         onSelectFinish = onSelectFinish,
                         onOpenHomePicker = { onSetShowHomePicker(true) },
+                        onOpenHomeGestureSettings = onOpenHomeGestureSettings,
                         onOpenAssistantSettings = onOpenAssistantSettings,
+                        onRequestContactsPermission = onRequestContactsPermission,
                         onOpenUsageAccess = onOpenUsageAccess,
                         onOpenAllFilesAccess = onOpenAllFilesAccess,
                         modifier = contentModifier.align(Alignment.BottomCenter),
@@ -209,7 +228,6 @@ fun SpotLightScreen(
                         verticalArrangement = Arrangement.spacedBy(SpotLightSpacing.panelGap),
                     ) {
                         if (isTop) {
-                            // Top Classic: search bar first, results below
                             HeroSearchBar(
                                 query = state.query,
                                 focusRequester = focusRequester,
@@ -222,6 +240,13 @@ fun SpotLightScreen(
                                 onOpenSettings = { onSetShowSettings(true) },
                             )
                             if (state.query.isBlank()) {
+                                state.clipboardSuggestion?.let { clip ->
+                                    ClipboardQuickChip(
+                                        suggestion = clip,
+                                        onAction = onClipboardAction,
+                                        onDismiss = onClipboardDismiss,
+                                    )
+                                }
                                 LaunchShortcutTilesRow(
                                     aiProvider = state.settings.aiProvider,
                                     searchProvider = state.settings.searchProvider,
@@ -259,12 +284,35 @@ fun SpotLightScreen(
                                 onSelectTipSplit = onSelectTipSplit,
                                 onOpenCalculator = onOpenCalculator,
                                 onOpenCalendar = onOpenCalendar,
+                                onHardwareAction = onHardwareAction,
+                                onTimerAlarmAction = onTimerAlarmAction,
+                                onSaveQuickNote = onSaveQuickNote,
+                                onContactCall = onContactCall,
+                                onContactWhatsApp = onContactWhatsApp,
+                                onContactSms = onContactSms,
                                 onRequestMediaPermission = onRequestMediaPermission,
                                 onOpenAllFilesAccess = onOpenAllFilesAccess,
                             )
                         } else if (state.settings.layoutStyle == LayoutStyle.TITANIUM_ISLAND && !state.isIslandExpanded) {
-                            // Compact Titanium Island (default): single sleek capsule hugging keyboard
+                            // Compact Titanium Island (default)
                             val smart = state.smartAnswer
+                            if (state.query.isBlank()) {
+                                state.clipboardSuggestion?.let { clip ->
+                                    ClipboardQuickChip(
+                                        suggestion = clip,
+                                        onAction = onClipboardAction,
+                                        onDismiss = onClipboardDismiss,
+                                    )
+                                }
+                            } else if (state.matchedContacts.isNotEmpty() && state.activeScope == SearchScope.APPS && smart == null) {
+                                ContactQuickStrip(
+                                    contacts = state.matchedContacts.take(2),
+                                    onCall = onContactCall,
+                                    onWhatsApp = onContactWhatsApp,
+                                    onSms = onContactSms,
+                                )
+                            }
+
                             when {
                                 smart != null && smart.isCompactPreferred -> {
                                     CompactSmartAnswerRibbon(
@@ -289,6 +337,9 @@ fun SpotLightScreen(
                                         onSelectSplit = onSelectTipSplit,
                                         onOpenCalculator = onOpenCalculator,
                                         onOpenCalendar = onOpenCalendar,
+                                        onHardwareAction = onHardwareAction,
+                                        onTimerAlarmAction = onTimerAlarmAction,
+                                        onSaveQuickNote = onSaveQuickNote,
                                     )
                                     if (state.matchedApps.isNotEmpty()) {
                                         CompactIslandAppRibbon(
@@ -362,7 +413,17 @@ fun SpotLightScreen(
                                 onOpenSettings = { onSetShowSettings(true) },
                             )
                         } else {
-                            // Thumb Deck (or expanded Titanium Island): panels above, shortcuts, search bar docked to keyboard
+                            // Thumb Deck (or expanded Titanium Island)
+                            if (state.query.isBlank()) {
+                                state.clipboardSuggestion?.let { clip ->
+                                    ClipboardQuickChip(
+                                        suggestion = clip,
+                                        onAction = onClipboardAction,
+                                        onDismiss = onClipboardDismiss,
+                                    )
+                                }
+                            }
+
                             ResultsPanelSection(
                                 state = state,
                                 fileMediaRepo = fileMediaRepo,
@@ -376,6 +437,12 @@ fun SpotLightScreen(
                                 onSelectTipSplit = onSelectTipSplit,
                                 onOpenCalculator = onOpenCalculator,
                                 onOpenCalendar = onOpenCalendar,
+                                onHardwareAction = onHardwareAction,
+                                onTimerAlarmAction = onTimerAlarmAction,
+                                onSaveQuickNote = onSaveQuickNote,
+                                onContactCall = onContactCall,
+                                onContactWhatsApp = onContactWhatsApp,
+                                onContactSms = onContactSms,
                                 onRequestMediaPermission = onRequestMediaPermission,
                                 onOpenAllFilesAccess = onOpenAllFilesAccess,
                             )
@@ -441,6 +508,12 @@ private fun ResultsPanelSection(
     onSelectTipSplit: (Int) -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCalendar: () -> Unit,
+    onHardwareAction: (HardwareActionType) -> Unit,
+    onTimerAlarmAction: (SmartAnswer.TimerAlarmAnswer) -> Unit,
+    onSaveQuickNote: (String) -> Unit,
+    onContactCall: (ContactItem) -> Unit,
+    onContactWhatsApp: (ContactItem) -> Unit,
+    onContactSms: (ContactItem) -> Unit,
     onRequestMediaPermission: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
 ) {
@@ -453,6 +526,9 @@ private fun ResultsPanelSection(
             onSelectSplit = onSelectTipSplit,
             onOpenCalculator = onOpenCalculator,
             onOpenCalendar = onOpenCalendar,
+            onHardwareAction = onHardwareAction,
+            onTimerAlarmAction = onTimerAlarmAction,
+            onSaveQuickNote = onSaveQuickNote,
         )
         if (state.matchedApps.isNotEmpty()) {
             FramelessAppGridPanel(
@@ -500,13 +576,23 @@ private fun ResultsPanelSection(
             )
         }
 
-        state.matchedApps.isNotEmpty() -> {
-            FramelessAppGridPanel(
-                title = "Apps",
-                badgeText = "${state.matchedApps.size} matched",
-                apps = state.matchedApps,
-                onAppClick = onAppClick,
-            )
+        else -> {
+            if (state.matchedContacts.isNotEmpty()) {
+                ContactQuickStrip(
+                    contacts = state.matchedContacts,
+                    onCall = onContactCall,
+                    onWhatsApp = onContactWhatsApp,
+                    onSms = onContactSms,
+                )
+            }
+            if (state.matchedApps.isNotEmpty()) {
+                FramelessAppGridPanel(
+                    title = "Apps",
+                    badgeText = "${state.matchedApps.size} matched",
+                    apps = state.matchedApps,
+                    onAppClick = onAppClick,
+                )
+            }
         }
     }
 }

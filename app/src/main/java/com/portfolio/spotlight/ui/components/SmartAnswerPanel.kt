@@ -15,19 +15,32 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SmartAnswer
 import com.portfolio.spotlight.ui.glass.LiquidGlassContainer
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
@@ -38,7 +51,9 @@ import com.portfolio.spotlight.ui.theme.SpotLightSpacing
 import com.portfolio.spotlight.ui.theme.SpotLightTypography
 
 /**
- * Full Smart Inline Answer Hero Card (Currency, Tip & Bill Split, Math, Units, World Clock, Calendar).
+ * Full Smart Inline Answer Hero Card:
+ * Currency (Live/Ref), Tip & Bill Split, Math, Units, World Clock, Calendar,
+ * Hardware Controls (Torch/Wi-Fi/BT/etc.), Timer/Alarm, Color Swatch, Quick Note.
  */
 @Composable
 fun SmartAnswerHeroCard(
@@ -48,6 +63,9 @@ fun SmartAnswerHeroCard(
     onSelectSplit: (Int) -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCalendar: () -> Unit = {},
+    onHardwareAction: (HardwareActionType) -> Unit = {},
+    onTimerAlarmAction: (SmartAnswer.TimerAlarmAnswer) -> Unit = {},
+    onSaveQuickNote: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val skin = LocalSpotLightSkin.current
@@ -169,17 +187,9 @@ fun SmartAnswerHeroCard(
                                     .padding(vertical = 7.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Text(
-                                    text = day.dayShort,
-                                    style = SpotLightTypography.metaMono,
-                                    color = labelColor,
-                                )
+                                Text(text = day.dayShort, style = SpotLightTypography.metaMono, color = labelColor)
                                 Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = day.dayNum,
-                                    style = SpotLightTypography.buttonLabel,
-                                    color = numColor,
-                                )
+                                Text(text = day.dayNum, style = SpotLightTypography.buttonLabel, color = numColor)
                             }
                         }
                     }
@@ -206,33 +216,106 @@ fun SmartAnswerHeroCard(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(
-                                            text = clock.city,
-                                            style = SpotLightTypography.iconLabel,
-                                            color = skin.textSecondary,
-                                            maxLines = 1,
-                                        )
-                                        Text(
-                                            text = clock.code,
-                                            style = SpotLightTypography.metaMono,
-                                            color = skin.textMuted,
-                                        )
+                                        Text(text = clock.city, style = SpotLightTypography.iconLabel, color = skin.textSecondary, maxLines = 1)
+                                        Text(text = clock.code, style = SpotLightTypography.metaMono, color = skin.textMuted)
                                     }
                                     Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = clock.timeText,
-                                        style = SpotLightTypography.sheetTitle,
-                                        color = skin.textPrimary,
-                                    )
-                                    Text(
-                                        text = clock.offsetText,
-                                        style = SpotLightTypography.metaMono,
-                                        color = skin.textSecondary,
-                                    )
+                                    Text(text = clock.timeText, style = SpotLightTypography.sheetTitle, color = skin.textPrimary)
+                                    Text(text = clock.offsetText, style = SpotLightTypography.metaMono, color = skin.textSecondary)
                                 }
                             }
                         }
                         if (rIdx < rows.lastIndex) Spacer(Modifier.height(8.dp))
+                    }
+                }
+
+                is SmartAnswer.ColorSwatchAnswer -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(answer.argbInt))
+                                .border(1.dp, skin.rimTopLeft, RoundedCornerShape(14.dp)),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(text = answer.heroValue, style = SpotLightTypography.answerHero, color = skin.textPrimary, maxLines = 1)
+                            Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+
+                is SmartAnswer.HardwareActionAnswer -> {
+                    val icon = when (answer.actionType) {
+                        HardwareActionType.FLASHLIGHT -> Icons.Rounded.FlashlightOn
+                        HardwareActionType.WIFI -> Icons.Rounded.Wifi
+                        HardwareActionType.BLUETOOTH -> Icons.Rounded.Bluetooth
+                        HardwareActionType.HOTSPOT -> Icons.Rounded.WifiTethering
+                        HardwareActionType.DND -> Icons.Rounded.DoNotDisturbOn
+                        HardwareActionType.BRIGHTNESS -> Icons.Rounded.Brightness6
+                        HardwareActionType.BATTERY -> Icons.Rounded.BatteryChargingFull
+                        HardwareActionType.SOUND -> Icons.Rounded.VolumeUp
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(skin.keyFill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(imageVector = icon, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(text = answer.heroValue, style = SpotLightTypography.sheetTitle, color = skin.textPrimary, maxLines = 1)
+                            Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+
+                is SmartAnswer.TimerAlarmAnswer -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(skin.keyFill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (answer.isTimer) Icons.Rounded.Timer else Icons.Rounded.Alarm,
+                                contentDescription = null,
+                                tint = skin.textPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(text = answer.heroValue, style = SpotLightTypography.answerHero, color = skin.textPrimary, maxLines = 1)
+                            Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+
+                is SmartAnswer.QuickNoteAnswer -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(skin.keyFill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(imageVector = Icons.Rounded.EditNote, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = answer.heroValue, style = SpotLightTypography.bodyTitle, color = skin.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(2.dp))
+                            Text(text = answer.subtitle, style = SpotLightTypography.metaMono, color = skin.textSecondary, maxLines = 1)
+                        }
                     }
                 }
 
@@ -257,62 +340,117 @@ fun SmartAnswerHeroCard(
 
             Spacer(Modifier.height(14.dp))
 
+            // Primary action footer row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LiquidGlassPill(
-                    active = true,
-                    modifier = Modifier.tactilePress { onCopy(answer.copyValue) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = null,
-                            tint = skin.activePillInk,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = "Copy",
-                            style = SpotLightTypography.buttonLabel,
-                            color = skin.activePillInk,
-                        )
-                    }
-                }
-
                 when (answer) {
-                    is SmartAnswer.CalendarDateAnswer -> {
+                    is SmartAnswer.HardwareActionAnswer -> {
                         LiquidGlassPill(
-                            modifier = Modifier.tactilePress(onClick = onOpenCalendar),
+                            active = true,
+                            modifier = Modifier.tactilePress { onHardwareAction(answer.actionType) },
                         ) {
                             Text(
-                                text = "Open Calendar",
+                                text = answer.actionLabel,
                                 style = SpotLightTypography.buttonLabel,
-                                color = skin.textPrimary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                color = skin.activePillInk,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                             )
                         }
                     }
 
-                    is SmartAnswer.WorldClockBoardAnswer -> Unit
+                    is SmartAnswer.TimerAlarmAnswer -> {
+                        LiquidGlassPill(
+                            active = true,
+                            modifier = Modifier.tactilePress { onTimerAlarmAction(answer) },
+                        ) {
+                            Text(
+                                text = if (answer.isTimer) "Start Timer" else "Set Alarm",
+                                style = SpotLightTypography.buttonLabel,
+                                color = skin.activePillInk,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+
+                    is SmartAnswer.QuickNoteAnswer -> {
+                        LiquidGlassPill(
+                            active = true,
+                            modifier = Modifier.tactilePress { onSaveQuickNote(answer.noteText) },
+                        ) {
+                            Text(
+                                text = "Save Note",
+                                style = SpotLightTypography.buttonLabel,
+                                color = skin.activePillInk,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            )
+                        }
+                        ActionOrbButton(
+                            onClick = { onCopy(answer.copyValue) },
+                            contentDescription = "Copy note",
+                            size = 40.dp,
+                        ) {
+                            Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = null, tint = skin.textPrimary, modifier = Modifier.size(17.dp))
+                        }
+                    }
 
                     else -> {
-                        ActionOrbButton(
-                            onClick = onOpenCalculator,
-                            contentDescription = "Open Calculator",
-                            size = 42.dp,
+                        LiquidGlassPill(
+                            active = true,
+                            modifier = Modifier.tactilePress { onCopy(answer.copyValue) },
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Calculate,
-                                contentDescription = null,
-                                tint = skin.textPrimary,
-                                modifier = Modifier.size(19.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null,
+                                    tint = skin.activePillInk,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = "Copy",
+                                    style = SpotLightTypography.buttonLabel,
+                                    color = skin.activePillInk,
+                                )
+                            }
+                        }
+
+                        when (answer) {
+                            is SmartAnswer.CalendarDateAnswer -> {
+                                LiquidGlassPill(
+                                    modifier = Modifier.tactilePress(onClick = onOpenCalendar),
+                                ) {
+                                    Text(
+                                        text = "Open Calendar",
+                                        style = SpotLightTypography.buttonLabel,
+                                        color = skin.textPrimary,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+
+                            is SmartAnswer.WorldClockBoardAnswer,
+                            is SmartAnswer.ColorSwatchAnswer -> Unit
+
+                            else -> {
+                                ActionOrbButton(
+                                    onClick = onOpenCalculator,
+                                    contentDescription = "Open Calculator",
+                                    size = 42.dp,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Calculate,
+                                        contentDescription = null,
+                                        tint = skin.textPrimary,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -321,10 +459,6 @@ fun SmartAnswerHeroCard(
     }
 }
 
-/**
- * Compact Smart Island Hybrid ribbon:
- * icon + bold inline answer + hairline divider + bright Copy orb + AI/Search orbs.
- */
 @Composable
 fun CompactSmartAnswerRibbon(
     answer: SmartAnswer,

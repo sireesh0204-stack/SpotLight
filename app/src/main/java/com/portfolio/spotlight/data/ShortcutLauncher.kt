@@ -6,12 +6,18 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Process
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import com.portfolio.spotlight.model.AiProvider
 import com.portfolio.spotlight.model.AppItem
+import com.portfolio.spotlight.model.ClipboardKind
+import com.portfolio.spotlight.model.ClipboardSuggestion
+import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SearchProvider
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -49,7 +55,6 @@ object ShortcutLauncher {
             return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
-        // Try native share handoff to selected AI app first (Gemini, ChatGPT, Claude, Perplexity)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, clean)
@@ -60,7 +65,6 @@ object ShortcutLauncher {
             return true
         }
 
-        // Web URL handoff fallback with query pre-filled
         val encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
         val url = String.format(provider.webUrlTemplate, encoded)
         return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -84,7 +88,6 @@ object ShortcutLauncher {
         }
         if (startSafe(context, viewIntent)) return true
 
-        // Browser-agnostic fallback
         return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -118,6 +121,120 @@ object ShortcutLauncher {
         )
     }
 
+    fun toggleFlashlight(context: Context, currentlyOn: Boolean): Boolean {
+        val target = !currentlyOn
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return currentlyOn
+        return try {
+            val backCameraId = cameraManager.cameraIdList.firstOrNull { id ->
+                val chars = cameraManager.getCameraCharacteristics(id)
+                chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                    chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            } ?: cameraManager.cameraIdList.firstOrNull { id ->
+                cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            if (backCameraId != null) {
+                cameraManager.setTorchMode(backCameraId, target)
+                target
+            } else {
+                currentlyOn
+            }
+        } catch (_: Throwable) {
+            currentlyOn
+        }
+    }
+
+    fun openHardwareSetting(context: Context, type: HardwareActionType) {
+        val intent = when (type) {
+            HardwareActionType.FLASHLIGHT -> return
+            HardwareActionType.WIFI -> Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+            HardwareActionType.BLUETOOTH -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            HardwareActionType.HOTSPOT -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+            HardwareActionType.DND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            HardwareActionType.BRIGHTNESS -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            HardwareActionType.BATTERY -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+            HardwareActionType.SOUND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        if (!startSafe(context, intent)) {
+            val fallback = when (type) {
+                HardwareActionType.WIFI -> Intent(Settings.ACTION_WIFI_SETTINGS)
+                HardwareActionType.DND -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                else -> Intent(Settings.ACTION_SETTINGS)
+            }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startSafe(context, fallback)
+        }
+    }
+
+    fun startTimer(context: Context, seconds: Int, message: String): Boolean {
+        val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+            putExtra(AlarmClock.EXTRA_LENGTH, seconds.coerceAtLeast(1))
+            putExtra(AlarmClock.EXTRA_MESSAGE, message.ifBlank { "SpotLight Timer" })
+            putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startSafe(context, intent)
+    }
+
+    fun setAlarm(context: Context, hour: Int, minute: Int, message: String): Boolean {
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+            putExtra(AlarmClock.EXTRA_HOUR, hour.coerceIn(0, 23))
+            putExtra(AlarmClock.EXTRA_MINUTES, minute.coerceIn(0, 59))
+            putExtra(AlarmClock.EXTRA_MESSAGE, message.ifBlank { "SpotLight Alarm" })
+            putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startSafe(context, intent)
+    }
+
+    fun dialNumber(context: Context, number: String): Boolean {
+        val cleaned = number.filter { it.isDigit() || it == '+' }
+        return startSafe(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleaned")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun openWhatsApp(context: Context, number: String): Boolean {
+        val digits = number.filter { it.isDigit() }
+        val url = "https://wa.me/$digits"
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            setPackage("com.whatsapp")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (startSafe(context, intent)) return true
+        return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun sendSms(context: Context, number: String): Boolean {
+        val cleaned = number.filter { it.isDigit() || it == '+' }
+        return startSafe(context, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleaned")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun saveQuickNote(context: Context, text: String): Boolean {
+        val notePackages = listOf("com.google.android.keep", "md.obsidian", "com.miui.notes")
+        for (pkg in notePackages) {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(context.packageManager) != null && startSafe(context, intent)) {
+                return true
+            }
+        }
+        val chooser = Intent.createChooser(
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            },
+            "Save note",
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return startSafe(context, chooser)
+    }
+
+    fun openUrl(context: Context, url: String): Boolean {
+        val normalized = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun openFile(context: Context, uri: Uri, mimeType: String): Boolean {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mimeType)
@@ -144,11 +261,37 @@ object ShortcutLauncher {
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
-    fun openUsageAccessSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun readClipboardSuggestion(context: Context): ClipboardSuggestion? {
+        return try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+            if (!clipboard.hasPrimaryClip()) return null
+            val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+                ?: return null
+            if (text.length < 3 || text.length > 240) return null
+            val snippet = text.replace('\n', ' ').let {
+                if (it.length > 36) it.take(36) + "…" else it
+            }
+            val urlRegex = Regex("""^(https?://)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(/[^\s]*)?$""")
+            val phoneRegex = Regex("""^\+?[\d\s\-()]{7,20}$""")
+            val kind = when {
+                text.startsWith("http://", ignoreCase = true) ||
+                    text.startsWith("https://", ignoreCase = true) ||
+                    urlRegex.matches(text) -> ClipboardKind.URL
+                phoneRegex.matches(text) && text.count { it.isDigit() } >= 7 -> ClipboardKind.PHONE
+                else -> ClipboardKind.TEXT
+            }
+            ClipboardSuggestion(rawText = text, displaySnippet = snippet, kind = kind)
+        } catch (_: Throwable) {
+            null
         }
-        startSafe(context, intent)
+    }
+
+    fun openUsageAccessSettings(context: Context) {
+        startSafe(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun openAccessibilitySettings(context: Context) {
+        startSafe(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun openDefaultAssistantSettings(context: Context) {

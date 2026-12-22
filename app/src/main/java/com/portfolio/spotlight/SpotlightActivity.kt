@@ -19,6 +19,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.portfolio.spotlight.data.ShortcutLauncher
+import com.portfolio.spotlight.model.ClipboardKind
+import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SearchScope
 import com.portfolio.spotlight.ui.SpotLightScreen
 import com.portfolio.spotlight.ui.SpotLightViewModel
@@ -37,17 +39,15 @@ class SpotlightActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Edge-to-edge live translucent window over the home screen
-        // Keep manifest's stateAlwaysVisible|adjustResize intact (do not overwrite softInputMode)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         crossWindowBlurEnabled = try {
             windowManager.isCrossWindowBlurEnabled
-        } catch (_: Throwable) {
+        } catch (_: RuntimeException) {
             false
         }
         try {
             windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
-        } catch (_: Throwable) {
+        } catch (_: RuntimeException) {
         }
 
         setContent {
@@ -59,6 +59,15 @@ class SpotlightActivity : ComponentActivity() {
                 viewModel.refreshAppsAndPermissions()
                 if (state.query.isNotBlank()) {
                     viewModel.selectScope(SearchScope.MEDIA)
+                }
+            }
+
+            val contactsPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission(),
+            ) {
+                viewModel.refreshAppsAndPermissions()
+                if (state.query.isNotBlank()) {
+                    viewModel.onQueryChange(state.query)
                 }
             }
 
@@ -138,7 +147,7 @@ class SpotlightActivity : ComponentActivity() {
                     try {
                         startActivity(calcIntent)
                         finishOverlay()
-                    } catch (_: Throwable) {
+                    } catch (_: RuntimeException) {
                     }
                 },
                 onOpenCalendar = {
@@ -151,18 +160,62 @@ class SpotlightActivity : ComponentActivity() {
                     try {
                         startActivity(calIntent)
                         finishOverlay()
-                    } catch (_: Throwable) {
+                    } catch (_: RuntimeException) {
                         try {
                             startActivity(fallback)
                             finishOverlay()
-                        } catch (_: Throwable) {
+                        } catch (_: RuntimeException) {
                         }
                     }
                 },
+                onHardwareAction = { type ->
+                    if (type == HardwareActionType.FLASHLIGHT) {
+                        val next = ShortcutLauncher.toggleFlashlight(this, state.torchEnabled)
+                        viewModel.setTorchEnabled(next)
+                    } else {
+                        ShortcutLauncher.openHardwareSetting(this, type)
+                        finishOverlay()
+                    }
+                },
+                onTimerAlarmAction = { answer ->
+                    if (answer.isTimer) {
+                        ShortcutLauncher.startTimer(this, answer.durationSeconds, answer.label)
+                    } else {
+                        ShortcutLauncher.setAlarm(this, answer.hour24, answer.minute, answer.label)
+                    }
+                    finishOverlay()
+                },
+                onSaveQuickNote = { text ->
+                    ShortcutLauncher.saveQuickNote(this, text)
+                    finishOverlay()
+                },
+                onContactCall = { contact ->
+                    ShortcutLauncher.dialNumber(this, contact.phoneNumber)
+                    finishOverlay()
+                },
+                onContactWhatsApp = { contact ->
+                    ShortcutLauncher.openWhatsApp(this, contact.phoneNumber)
+                    finishOverlay()
+                },
+                onContactSms = { contact ->
+                    ShortcutLauncher.sendSms(this, contact.phoneNumber)
+                    finishOverlay()
+                },
+                onClipboardAction = { suggestion ->
+                    when (suggestion.kind) {
+                        ClipboardKind.URL -> ShortcutLauncher.openUrl(this, suggestion.rawText)
+                        ClipboardKind.PHONE -> ShortcutLauncher.dialNumber(this, suggestion.rawText)
+                        ClipboardKind.TEXT -> ShortcutLauncher.launchAi(this, state.settings.aiProvider, suggestion.rawText)
+                    }
+                    viewModel.dismissClipboard()
+                    finishOverlay()
+                },
+                onClipboardDismiss = viewModel::dismissClipboard,
                 onSelectFinish = viewModel::setFinish,
                 onSelectLayout = viewModel::setLayoutStyle,
                 onToggleFilesEnabled = viewModel::setFilesEnabled,
                 onToggleMediaEnabled = viewModel::setMediaEnabled,
+                onToggleContactsEnabled = viewModel::setContactsEnabled,
                 onSelectAiProvider = viewModel::setAiProvider,
                 onSelectSearchProvider = viewModel::setSearchProvider,
                 onToggleLensShortcut = viewModel::setShowLensShortcut,
@@ -179,6 +232,12 @@ class SpotlightActivity : ComponentActivity() {
                         arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
                     }
                     mediaPermissionLauncher.launch(perms)
+                },
+                onRequestContactsPermission = {
+                    contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                },
+                onOpenHomeGestureSettings = {
+                    ShortcutLauncher.openAccessibilitySettings(this)
                 },
                 onOpenAssistantSettings = {
                     ShortcutLauncher.openDefaultAssistantSettings(this)
@@ -205,6 +264,13 @@ class SpotlightActivity : ComponentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            viewModel.updateClipboard(ShortcutLauncher.readClipboardSuggestion(this))
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         viewModel.resetForNewLaunch()
@@ -220,7 +286,7 @@ class SpotlightActivity : ComponentActivity() {
     override fun onDestroy() {
         try {
             windowManager.removeCrossWindowBlurEnabledListener(blurListener)
-        } catch (_: Throwable) {
+        } catch (_: RuntimeException) {
         }
         super.onDestroy()
     }

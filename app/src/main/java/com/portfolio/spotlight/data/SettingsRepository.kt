@@ -24,6 +24,7 @@ class SettingsRepository(context: Context) {
         layoutStyle = LayoutStyle.fromId(prefs.getString(KEY_LAYOUT, LayoutStyle.TITANIUM_ISLAND.id)),
         filesEnabled = prefs.getBoolean(KEY_FILES_ENABLED, true),
         mediaEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, true),
+        contactsEnabled = prefs.getBoolean(KEY_CONTACTS_ENABLED, true),
         aiProvider = AiProvider.fromId(prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id)),
         searchProvider = SearchProvider.fromId(prefs.getString(KEY_SEARCH_PROVIDER, SearchProvider.GOOGLE.id)),
         showLensShortcut = prefs.getBoolean(KEY_SHOW_LENS, true),
@@ -40,6 +41,7 @@ class SettingsRepository(context: Context) {
             .putString(KEY_LAYOUT, next.layoutStyle.id)
             .putBoolean(KEY_FILES_ENABLED, next.filesEnabled)
             .putBoolean(KEY_MEDIA_ENABLED, next.mediaEnabled)
+            .putBoolean(KEY_CONTACTS_ENABLED, next.contactsEnabled)
             .putString(KEY_AI_PROVIDER, next.aiProvider.id)
             .putString(KEY_SEARCH_PROVIDER, next.searchProvider.id)
             .putBoolean(KEY_SHOW_LENS, next.showLensShortcut)
@@ -55,6 +57,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_LAYOUT = "layout_style"
         private const val KEY_FILES_ENABLED = "files_enabled"
         private const val KEY_MEDIA_ENABLED = "media_enabled"
+        private const val KEY_CONTACTS_ENABLED = "contacts_enabled"
         private const val KEY_AI_PROVIDER = "ai_provider"
         private const val KEY_SEARCH_PROVIDER = "search_provider"
         private const val KEY_SHOW_LENS = "show_lens"

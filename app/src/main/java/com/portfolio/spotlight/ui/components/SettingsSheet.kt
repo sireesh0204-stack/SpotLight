@@ -60,9 +60,12 @@ fun SettingsSheet(
     settings: SpotLightSettings,
     hasUsageAccess: Boolean,
     hasAllFilesAccess: Boolean,
+    hasContactsPermission: Boolean,
+    hasHomeGestureEnabled: Boolean,
     onClose: () -> Unit,
     onToggleFiles: (Boolean) -> Unit,
     onToggleMedia: (Boolean) -> Unit,
+    onToggleContacts: (Boolean) -> Unit,
     onSelectAi: (AiProvider) -> Unit,
     onSelectSearch: (SearchProvider) -> Unit,
     onSelectLayout: (LayoutStyle) -> Unit,
@@ -71,7 +74,9 @@ fun SettingsSheet(
     onToggleOffHome: (Boolean) -> Unit,
     onSelectFinish: (GlassFinish) -> Unit,
     onOpenHomePicker: () -> Unit,
+    onOpenHomeGestureSettings: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
+    onRequestContactsPermission: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
     modifier: Modifier = Modifier,
@@ -279,6 +284,12 @@ fun SettingsSheet(
                     onClick = { onToggleOffHome(!settings.showOffHomeFrequent) },
                     modifier = Modifier.weight(1f),
                 )
+                TogglePillChip(
+                    label = "Contacts",
+                    selected = settings.contactsEnabled,
+                    onClick = { onToggleContacts(!settings.contactsEnabled) },
+                    modifier = Modifier.weight(1f),
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -287,20 +298,41 @@ fun SettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LiquidGlassPill(
-                    active = true,
+                    active = !hasHomeGestureEnabled,
                     modifier = Modifier
                         .weight(1f)
-                        .tactilePress(onClick = onOpenAssistantSettings),
+                        .tactilePress(onClick = onOpenHomeGestureSettings),
                 ) {
                     Text(
-                        text = "Default assistant",
+                        text = if (hasHomeGestureEnabled) "Home swipe: ON" else "Home swipe",
                         style = SpotLightTypography.metaMono,
-                        color = skin.activePillInk,
+                        color = if (!hasHomeGestureEnabled) skin.activePillInk else skin.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     )
                 }
+                LiquidGlassPill(
+                    modifier = Modifier
+                        .weight(1f)
+                        .tactilePress(onClick = onOpenAssistantSettings),
+                ) {
+                    Text(
+                        text = "Assistant",
+                        style = SpotLightTypography.metaMono,
+                        color = skin.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 LiquidGlassPill(
                     modifier = Modifier
                         .weight(1f)
@@ -314,6 +346,22 @@ fun SettingsSheet(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     )
+                }
+                if (!hasContactsPermission) {
+                    LiquidGlassPill(
+                        modifier = Modifier
+                            .weight(1f)
+                            .tactilePress(onClick = onRequestContactsPermission),
+                    ) {
+                        Text(
+                            text = "Contacts access",
+                            style = SpotLightTypography.metaMono,
+                            color = skin.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        )
+                    }
                 }
             }
 

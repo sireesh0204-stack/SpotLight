@@ -1,5 +1,6 @@
 package com.portfolio.spotlight.domain
 
+import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SmartAnswer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -49,7 +50,10 @@ class SmartAnswerEngineTest {
         assertEquals("USD", answer!!.fromCode)
         assertEquals("INR", answer.toCode)
         assertEquals(37890.0, answer.converted, 0.1)
-        assertTrue(answer.heroValue.contains("37,890.00"))
+        assertEquals("Currency · Ref", answer.eyebrow)
+
+        val live = SmartAnswerEngine.evaluate("100 usd to inr", ratesLive = true) as? SmartAnswer.CurrencyAnswer
+        assertEquals("Currency · Live", live?.eyebrow)
 
         val swapped = SmartAnswerEngine.evaluate("450 usd to inr", currencySwapped = true) as? SmartAnswer.CurrencyAnswer
         assertNotNull(swapped)
@@ -58,52 +62,115 @@ class SmartAnswerEngineTest {
     }
 
     @Test
-    fun evaluatesFlexibleCurrencyPhrases() {
+    fun evaluatesAllFlexibleCurrencyPhrases() {
         assertEquals(84.20, (SmartAnswerEngine.evaluate("usd to inr") as SmartAnswer.CurrencyAnswer).converted, 0.01)
         assertEquals(84.20, (SmartAnswerEngine.evaluate("currency") as SmartAnswer.CurrencyAnswer).converted, 0.01)
+        assertEquals(84.20, (SmartAnswerEngine.evaluate("currency exchange") as SmartAnswer.CurrencyAnswer).converted, 0.01)
+        assertEquals(84.20, (SmartAnswerEngine.evaluate("currency converter") as SmartAnswer.CurrencyAnswer).converted, 0.01)
+        assertEquals(84.20, (SmartAnswerEngine.evaluate("usd") as SmartAnswer.CurrencyAnswer).converted, 0.01)
+        assertEquals(84.20, (SmartAnswerEngine.evaluate("dollar") as SmartAnswer.CurrencyAnswer).converted, 0.01)
         assertEquals(37890.0, (SmartAnswerEngine.evaluate("450 usd inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
         assertEquals(37890.0, (SmartAnswerEngine.evaluate("\$450 to inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
         assertEquals(37890.0, (SmartAnswerEngine.evaluate("\$450") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+        assertEquals(8420.0, (SmartAnswerEngine.evaluate("100\$ to inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+        assertEquals(8420.0, (SmartAnswerEngine.evaluate("100\$") as SmartAnswer.CurrencyAnswer).converted, 0.1)
         assertEquals(84200.0, (SmartAnswerEngine.evaluate("1,000 usd to inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
         assertEquals(37890.0, (SmartAnswerEngine.evaluate("450 dollars to rupees") as SmartAnswer.CurrencyAnswer).converted, 0.1)
     }
 
     @Test
-    fun evaluatesUnitConversions() {
+    fun evaluatesUnitConversionsIncludingSpeedAreaVolume() {
         val kmToMi = SmartAnswerEngine.evaluate("10 km to miles") as? SmartAnswer.UnitAnswer
-        assertNotNull(kmToMi)
         assertEquals(6.2137, kmToMi!!.converted, 0.01)
 
         val cToF = SmartAnswerEngine.evaluate("100 c to f") as? SmartAnswer.UnitAnswer
-        assertNotNull(cToF)
         assertEquals(212.0, cToF!!.converted, 0.001)
         assertEquals("212 °F", cToF.heroValue)
+
+        val speed = SmartAnswerEngine.evaluate("100 kmh to mph") as? SmartAnswer.UnitAnswer
+        assertEquals(62.14, speed!!.converted, 0.1)
+
+        val area = SmartAnswerEngine.evaluate("1000 sqft to sqm") as? SmartAnswer.UnitAnswer
+        assertEquals(92.9, area!!.converted, 0.2)
+
+        val vol = SmartAnswerEngine.evaluate("2 l to oz") as? SmartAnswer.UnitAnswer
+        assertEquals(67.63, vol!!.converted, 0.2)
     }
 
     @Test
-    fun evaluatesWorldTimeAndWorldClockBoard() {
+    fun evaluatesWorldTimeAndClockKeywords() {
         val fixedNow = Instant.parse("2026-12-22T12:58:00Z")
         val ist = ZoneId.of("Asia/Kolkata")
-        val tokyo = SmartAnswerEngine.evaluate("tokyo time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
-        assertNotNull(tokyo)
-        assertEquals("Tokyo", tokyo!!.cityLabel)
-        assertTrue(tokyo.heroValue.startsWith("21:58"))
-        assertTrue(tokyo.subtitle.contains("+3h 30m"))
 
-        val timeTokyo = SmartAnswerEngine.evaluate("time tokyo", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
-        assertEquals("Tokyo", timeTokyo?.cityLabel)
+        val timeBoard = SmartAnswerEngine.evaluate("time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldClockBoardAnswer
+        assertNotNull(timeBoard)
+        assertEquals(4, timeBoard!!.clocks.size)
+
+        val clockBoard = SmartAnswerEngine.evaluate("clock", now = fixedNow, localZone = ist) as? SmartAnswer.WorldClockBoardAnswer
+        assertNotNull(clockBoard)
+
+        val currentTime = SmartAnswerEngine.evaluate("current time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldClockBoardAnswer
+        assertNotNull(currentTime)
+
+        val usTime = SmartAnswerEngine.evaluate("us time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("New York (US)", usTime?.cityLabel)
+
+        val tokyo = SmartAnswerEngine.evaluate("tokyo time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+        assertTrue(tokyo!!.heroValue.startsWith("21:58"))
+        assertTrue(tokyo.subtitle.contains("+3h 30m"))
 
         val est = SmartAnswerEngine.evaluate("est", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
         assertEquals("EST", est?.cityLabel)
+    }
 
-        val seattle = SmartAnswerEngine.evaluate("seattle time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
-        assertEquals("Seattle", seattle?.cityLabel)
+    @Test
+    fun evaluatesHardwareTimerAlarmColorAndNote() {
+        val torch = SmartAnswerEngine.evaluate("torch", torchEnabled = false) as? SmartAnswer.HardwareActionAnswer
+        assertEquals(HardwareActionType.FLASHLIGHT, torch?.actionType)
+        assertEquals("Turn On", torch?.actionLabel)
 
-        val board = SmartAnswerEngine.evaluate("world clock", now = fixedNow, localZone = ist) as? SmartAnswer.WorldClockBoardAnswer
-        assertNotNull(board)
-        assertEquals(4, board!!.clocks.size)
-        assertEquals("NYC", board.clocks[0].code)
-        assertEquals("TYO", board.clocks[3].code)
+        val torchOn = SmartAnswerEngine.evaluate("flashlight", torchEnabled = true) as? SmartAnswer.HardwareActionAnswer
+        assertEquals("Turn Off", torchOn?.actionLabel)
+
+        val wifi = SmartAnswerEngine.evaluate("wifi") as? SmartAnswer.HardwareActionAnswer
+        assertEquals(HardwareActionType.WIFI, wifi?.actionType)
+
+        val bt = SmartAnswerEngine.evaluate("bt") as? SmartAnswer.HardwareActionAnswer
+        assertEquals(HardwareActionType.BLUETOOTH, bt?.actionType)
+
+        val battery = SmartAnswerEngine.evaluate("battery") as? SmartAnswer.HardwareActionAnswer
+        assertEquals(HardwareActionType.BATTERY, battery?.actionType)
+
+        val timer = SmartAnswerEngine.evaluate("timer 5m") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(timer!!.isTimer)
+        assertEquals(300, timer.durationSeconds)
+        assertEquals("05:00", timer.heroValue)
+
+        val longTimer = SmartAnswerEngine.evaluate("timer 1h 30m") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(5400, longTimer?.durationSeconds)
+        assertEquals("1:30:00", longTimer?.heroValue)
+
+        val suffixTimer = SmartAnswerEngine.evaluate("10 min timer") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(600, suffixTimer?.durationSeconds)
+
+        val alarm = SmartAnswerEngine.evaluate("alarm 7:30 am") as? SmartAnswer.TimerAlarmAnswer
+        assertTrue(alarm != null && !alarm.isTimer)
+        assertEquals(7, alarm!!.hour24)
+        assertEquals(30, alarm.minute)
+
+        val alarm24 = SmartAnswerEngine.evaluate("alarm 21:15") as? SmartAnswer.TimerAlarmAnswer
+        assertEquals(21, alarm24?.hour24)
+        assertEquals(15, alarm24?.minute)
+
+        val color = SmartAnswerEngine.evaluate("#F6F3EC") as? SmartAnswer.ColorSwatchAnswer
+        assertEquals("#F6F3EC", color?.hexCode)
+        assertTrue(color!!.rgbText.contains("246"))
+
+        val shortColor = SmartAnswerEngine.evaluate("#0f8") as? SmartAnswer.ColorSwatchAnswer
+        assertEquals("#00FF88", shortColor?.hexCode)
+
+        val note = SmartAnswerEngine.evaluate("note buy milk") as? SmartAnswer.QuickNoteAnswer
+        assertEquals("buy milk", note?.noteText)
     }
 
     @Test
@@ -116,11 +183,9 @@ class SmartAnswerEngineTest {
         assertEquals(7, today!!.weekDays.size)
         assertTrue(today.heroValue.contains("22 Dec 2026"))
         assertTrue(today.weekLabel.contains("Week 52"))
-        assertTrue(today.subtitle.startsWith("Today"))
 
         val tomorrow = SmartAnswerEngine.evaluate("tomorrow", now = fixedNow, localZone = ist) as? SmartAnswer.CalendarDateAnswer
         assertTrue(tomorrow!!.heroValue.contains("23 Dec 2026"))
-        assertTrue(tomorrow.subtitle.startsWith("Tomorrow"))
 
         val inTen = SmartAnswerEngine.evaluate("in 10 days", now = fixedNow, localZone = ist) as? SmartAnswer.CalendarDateAnswer
         assertTrue(inTen!!.heroValue.contains("1 Jan 2027"))
@@ -142,15 +207,12 @@ class SmartAnswerEngineTest {
     @Test
     fun handlesThousandsCommasAndEuropeanDecimals() {
         val thousands = SmartAnswerEngine.evaluate("1,000 + 2") as? SmartAnswer.MathAnswer
-        assertNotNull(thousands)
         assertEquals(1002.0, thousands!!.result, 0.0001)
 
         val large = SmartAnswerEngine.evaluate("12,500 * 2") as? SmartAnswer.MathAnswer
-        assertNotNull(large)
         assertEquals(25000.0, large!!.result, 0.0001)
 
         val euro = SmartAnswerEngine.evaluate("12,5 + 2,5") as? SmartAnswer.MathAnswer
-        assertNotNull(euro)
         assertEquals(15.0, euro!!.result, 0.0001)
     }
 

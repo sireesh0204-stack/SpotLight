@@ -4,12 +4,16 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.portfolio.spotlight.data.AppRepository
+import com.portfolio.spotlight.data.ContactRepository
 import com.portfolio.spotlight.data.FileMediaRepository
+import com.portfolio.spotlight.data.FxRateRepository
 import com.portfolio.spotlight.data.SettingsRepository
 import com.portfolio.spotlight.domain.AppSearchEngine
 import com.portfolio.spotlight.domain.SmartAnswerEngine
 import com.portfolio.spotlight.model.AiProvider
 import com.portfolio.spotlight.model.AppItem
+import com.portfolio.spotlight.model.ClipboardSuggestion
+import com.portfolio.spotlight.model.ContactItem
 import com.portfolio.spotlight.model.FileItem
 import com.portfolio.spotlight.model.GlassFinish
 import com.portfolio.spotlight.model.LayoutStyle
@@ -18,6 +22,7 @@ import com.portfolio.spotlight.model.SearchProvider
 import com.portfolio.spotlight.model.SearchScope
 import com.portfolio.spotlight.model.SmartAnswer
 import com.portfolio.spotlight.model.SpotLightSettings
+import com.portfolio.spotlight.service.SpotLightHomeGestureService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,13 +43,19 @@ data class SpotLightUiState(
     val matchedApps: List<AppItem> = emptyList(),
     val matchedFiles: List<FileItem> = emptyList(),
     val matchedMedia: List<MediaItem> = emptyList(),
+    val matchedContacts: List<ContactItem> = emptyList(),
     val isLoadingLazyScope: Boolean = false,
     val smartAnswer: SmartAnswer? = null,
+    val clipboardSuggestion: ClipboardSuggestion? = null,
     val tipSplitDivisor: Int = 2,
     val currencySwapped: Boolean = false,
+    val torchEnabled: Boolean = false,
+    val fxRatesLive: Boolean = false,
     val hasUsageAccess: Boolean = false,
     val hasAllFilesAccess: Boolean = false,
     val hasMediaPermission: Boolean = false,
+    val hasContactsPermission: Boolean = false,
+    val hasHomeGestureEnabled: Boolean = false,
     val copiedToast: String? = null,
 )
 
@@ -52,24 +63,40 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val settingsRepo = SettingsRepository(application)
     private val appRepo = AppRepository(application)
+    private val fxRepo = FxRateRepository(application)
+    private val contactRepo = ContactRepository(application)
     val fileMediaRepo = FileMediaRepository(application)
 
     private val selfPackage = application.packageName
     private var refreshJob: Job? = null
     private var lazySearchJob: Job? = null
+    private var contactSearchJob: Job? = null
     private var toastJob: Job? = null
 
-    private val _uiState = MutableStateFlow(
-        SpotLightUiState(
-            settings = settingsRepo.settings.value,
-            hasUsageAccess = appRepo.hasUsageAccess(),
-            hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
-            hasMediaPermission = fileMediaRepo.hasMediaPermission(),
-        )
-    )
-    val uiState: StateFlow<SpotLightUiState> = _uiState.asStateFlow()
+    private var fxRates: Map<String, Double>
+    private var fxLive: Boolean
+
+    private val _uiState: MutableStateFlow<SpotLightUiState>
+    val uiState: StateFlow<SpotLightUiState>
 
     init {
+        val (cachedRates, cachedLive) = fxRepo.getCachedRates()
+        fxRates = cachedRates
+        fxLive = cachedLive
+
+        _uiState = MutableStateFlow(
+            SpotLightUiState(
+                settings = settingsRepo.settings.value,
+                fxRatesLive = cachedLive,
+                hasUsageAccess = appRepo.hasUsageAccess(),
+                hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
+                hasMediaPermission = fileMediaRepo.hasMediaPermission(),
+                hasContactsPermission = contactRepo.hasContactsPermission(),
+                hasHomeGestureEnabled = SpotLightHomeGestureService.isEnabled(application),
+            )
+        )
+        uiState = _uiState.asStateFlow()
+
         viewModelScope.launch {
             settingsRepo.settings.collect { next ->
                 _uiState.update { current ->
@@ -88,10 +115,24 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                         settings = next,
                         activeScope = validScope,
                         offHomeApps = offHome,
+                        matchedContacts = if (next.contactsEnabled) current.matchedContacts else emptyList(),
                     )
                 }
             }
         }
+
+        // Background FX sync (non-blocking, silently keeps cached/ref rates on offline)
+        viewModelScope.launch {
+            fxRepo.refreshIfStale()?.let { (updated, isLive) ->
+                fxRates = updated
+                fxLive = isLive
+                _uiState.update { current ->
+                    val refreshedAnswer = evaluateSmart(current.query, current.tipSplitDivisor, current.currencySwapped, current.torchEnabled)
+                    current.copy(fxRatesLive = isLive, smartAnswer = refreshedAnswer)
+                }
+            }
+        }
+
         refreshAppsAndPermissions()
     }
 
@@ -102,6 +143,8 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             val usageOk = appRepo.hasUsageAccess()
             val filesOk = fileMediaRepo.hasAllFilesAccess()
             val mediaOk = fileMediaRepo.hasMediaPermission()
+            val contactsOk = contactRepo.hasContactsPermission()
+            val gestureOk = SpotLightHomeGestureService.isEnabled(getApplication())
 
             _uiState.update { current ->
                 val offHome = AppSearchEngine.offHomeFrequentApps(
@@ -118,6 +161,8 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                     hasUsageAccess = usageOk,
                     hasAllFilesAccess = filesOk,
                     hasMediaPermission = mediaOk,
+                    hasContactsPermission = contactsOk,
+                    hasHomeGestureEnabled = gestureOk,
                 )
             }
         }
@@ -125,6 +170,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetForNewLaunch() {
         lazySearchJob?.cancel()
+        contactSearchJob?.cancel()
         _uiState.update {
             it.copy(
                 query = "",
@@ -135,6 +181,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 matchedApps = emptyList(),
                 matchedFiles = emptyList(),
                 matchedMedia = emptyList(),
+                matchedContacts = emptyList(),
                 isLoadingLazyScope = false,
                 smartAnswer = null,
                 currencySwapped = false,
@@ -145,25 +192,35 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onQueryChange(newQuery: String) {
         lazySearchJob?.cancel()
+        contactSearchJob?.cancel()
         _uiState.update { current ->
             val matched = AppSearchEngine.searchApps(current.allApps, newQuery, limit = 8)
             val swapped = if (newQuery.isBlank()) false else current.currencySwapped
-            val smart = SmartAnswerEngine.evaluate(
-                rawQuery = newQuery,
-                tipSplitDivisor = current.tipSplitDivisor,
-                currencySwapped = swapped,
-            )
-            // Typing resets to Apps-only zero-latency search; Files/Media load strictly on tap
+            val smart = evaluateSmart(newQuery, current.tipSplitDivisor, swapped, current.torchEnabled)
             current.copy(
                 query = newQuery,
                 activeScope = SearchScope.APPS,
                 matchedApps = matched,
                 matchedFiles = emptyList(),
                 matchedMedia = emptyList(),
+                matchedContacts = if (newQuery.trim().length < 2) emptyList() else current.matchedContacts,
                 isLoadingLazyScope = false,
                 smartAnswer = smart,
                 currencySwapped = swapped,
             )
+        }
+
+        val current = _uiState.value
+        val trimmed = newQuery.trim()
+        if (trimmed.length >= 2 && current.settings.contactsEnabled && current.hasContactsPermission) {
+            contactSearchJob = viewModelScope.launch {
+                val contacts = contactRepo.searchContacts(trimmed, limit = 3)
+                if (_uiState.value.query.trim() == trimmed) {
+                    _uiState.update { it.copy(matchedContacts = contacts) }
+                }
+            }
+        } else {
+            _uiState.update { it.copy(matchedContacts = emptyList()) }
         }
     }
 
@@ -223,11 +280,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setTipSplitDivisor(divisor: Int) {
         _uiState.update { current ->
-            val smart = SmartAnswerEngine.evaluate(
-                rawQuery = current.query,
-                tipSplitDivisor = divisor,
-                currencySwapped = current.currencySwapped,
-            )
+            val smart = evaluateSmart(current.query, divisor, current.currencySwapped, current.torchEnabled)
             current.copy(tipSplitDivisor = divisor, smartAnswer = smart)
         }
     }
@@ -235,13 +288,24 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     fun toggleCurrencySwap() {
         _uiState.update { current ->
             val nextSwap = !current.currencySwapped
-            val smart = SmartAnswerEngine.evaluate(
-                rawQuery = current.query,
-                tipSplitDivisor = current.tipSplitDivisor,
-                currencySwapped = nextSwap,
-            )
+            val smart = evaluateSmart(current.query, current.tipSplitDivisor, nextSwap, current.torchEnabled)
             current.copy(currencySwapped = nextSwap, smartAnswer = smart)
         }
+    }
+
+    fun setTorchEnabled(enabled: Boolean) {
+        _uiState.update { current ->
+            val smart = evaluateSmart(current.query, current.tipSplitDivisor, current.currencySwapped, enabled)
+            current.copy(torchEnabled = enabled, smartAnswer = smart)
+        }
+    }
+
+    fun updateClipboard(suggestion: ClipboardSuggestion?) {
+        _uiState.update { it.copy(clipboardSuggestion = suggestion) }
+    }
+
+    fun dismissClipboard() {
+        _uiState.update { it.copy(clipboardSuggestion = null) }
     }
 
     fun notifyCopied(label: String) {
@@ -253,11 +317,26 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun evaluateSmart(
+        query: String,
+        tipSplitDivisor: Int,
+        currencySwapped: Boolean,
+        torchEnabled: Boolean,
+    ): SmartAnswer? = SmartAnswerEngine.evaluate(
+        rawQuery = query,
+        tipSplitDivisor = tipSplitDivisor,
+        currencySwapped = currencySwapped,
+        rates = fxRates,
+        ratesLive = fxLive,
+        torchEnabled = torchEnabled,
+    )
+
     // Settings mutations
     fun setFinish(finish: GlassFinish) = settingsRepo.update { it.copy(finish = finish) }
     fun setLayoutStyle(style: LayoutStyle) = settingsRepo.update { it.copy(layoutStyle = style) }
     fun setFilesEnabled(enabled: Boolean) = settingsRepo.update { it.copy(filesEnabled = enabled) }
     fun setMediaEnabled(enabled: Boolean) = settingsRepo.update { it.copy(mediaEnabled = enabled) }
+    fun setContactsEnabled(enabled: Boolean) = settingsRepo.update { it.copy(contactsEnabled = enabled) }
     fun setAiProvider(provider: AiProvider) = settingsRepo.update { it.copy(aiProvider = provider) }
     fun setSearchProvider(provider: SearchProvider) = settingsRepo.update { it.copy(searchProvider = provider) }
     fun setShowLensShortcut(show: Boolean) = settingsRepo.update { it.copy(showLensShortcut = show) }

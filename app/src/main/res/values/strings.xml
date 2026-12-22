@@ -2,4 +2,6 @@
     <string name="app_name">SpotLight</string>
     <string name="assist_service_label">SpotLight Assist</string>
     <string name="tile_label">SpotLight</string>
+    <string name="home_gesture_service_label">SpotLight Home Swipe</string>
+    <string name="home_gesture_service_desc">Detects bottom-center swipe-up only while on the home screen to launch SpotLight. Reads zero screen content.</string>
 </resources>
