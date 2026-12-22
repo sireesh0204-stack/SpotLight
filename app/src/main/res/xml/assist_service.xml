@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.portfolio.spotlight.service.SpotLightAssistSessionService"
+    android:recognitionService="com.portfolio.spotlight.service.SpotLightRecognitionService"
+    android:settingsActivity="com.portfolio.spotlight.SpotlightActivity"
+    android:supportsAssist="true" />

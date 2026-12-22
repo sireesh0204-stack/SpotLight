@@ -1,0 +1,213 @@
+package com.portfolio.spotlight
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.portfolio.spotlight.data.ShortcutLauncher
+import com.portfolio.spotlight.model.SearchScope
+import com.portfolio.spotlight.ui.SpotLightScreen
+import com.portfolio.spotlight.ui.SpotLightViewModel
+import com.portfolio.spotlight.ui.motion.SpotLightMotion
+import java.util.function.Consumer
+
+class SpotlightActivity : ComponentActivity() {
+
+    private val viewModel: SpotLightViewModel by viewModels()
+    private var crossWindowBlurEnabled by mutableStateOf(true)
+    private val blurListener = Consumer<Boolean> { enabled ->
+        crossWindowBlurEnabled = enabled
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Edge-to-edge live translucent window over the home screen
+        // Keep manifest's stateAlwaysVisible|adjustResize intact (do not overwrite softInputMode)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.setBackgroundBlurRadius(SpotLightMotion.BackdropBlurRadiusPx)
+        window.attributes = window.attributes.apply {
+            blurBehindRadius = SpotLightMotion.BackdropBlurRadiusPx
+        }
+        crossWindowBlurEnabled = try {
+            windowManager.isCrossWindowBlurEnabled
+        } catch (_: Throwable) {
+            false
+        }
+        try {
+            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
+        } catch (_: Throwable) {
+        }
+
+        setContent {
+            val state by viewModel.uiState.collectAsState()
+
+            val mediaPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions(),
+            ) {
+                viewModel.refreshAppsAndPermissions()
+                if (state.query.isNotBlank()) {
+                    viewModel.selectScope(SearchScope.MEDIA)
+                }
+            }
+
+            SpotLightScreen(
+                state = state,
+                fileMediaRepo = viewModel.fileMediaRepo,
+                isCrossWindowBlurEnabled = crossWindowBlurEnabled,
+                onDismiss = { finishOverlay() },
+                onQueryChange = viewModel::onQueryChange,
+                onSubmitQuery = {
+                    val smart = state.smartAnswer
+                    val firstApp = state.matchedApps.firstOrNull()
+                    when {
+                        smart != null -> {
+                            ShortcutLauncher.copyToClipboard(this, "SpotLight", smart.copyValue)
+                            viewModel.notifyCopied(smart.copyValue)
+                        }
+                        firstApp != null -> {
+                            ShortcutLauncher.launchApp(this, firstApp)
+                            finishOverlay()
+                        }
+                        state.query.isNotBlank() -> {
+                            ShortcutLauncher.launchWebSearch(this, state.settings.searchProvider, state.query)
+                            finishOverlay()
+                        }
+                    }
+                },
+                onSelectScope = viewModel::selectScope,
+                onToggleIslandExpanded = viewModel::toggleIslandExpanded,
+                onSetShowSettings = viewModel::setShowSettings,
+                onSetShowHomePicker = viewModel::setShowHomeAppPicker,
+                onAppClick = { app ->
+                    ShortcutLauncher.launchApp(this, app)
+                    finishOverlay()
+                },
+                onAiClick = {
+                    ShortcutLauncher.launchAi(this, state.settings.aiProvider, state.query)
+                    finishOverlay()
+                },
+                onSearchClick = {
+                    ShortcutLauncher.launchWebSearch(this, state.settings.searchProvider, state.query)
+                    finishOverlay()
+                },
+                onLensClick = {
+                    ShortcutLauncher.launchGoogleLens(this)
+                    finishOverlay()
+                },
+                onSongClick = {
+                    ShortcutLauncher.launchSongSearch(this)
+                    finishOverlay()
+                },
+                onOpenFile = { file ->
+                    ShortcutLauncher.openFile(this, file.uri, file.mimeType)
+                    finishOverlay()
+                },
+                onShareFile = { file ->
+                    ShortcutLauncher.shareFile(this, file.uri, file.mimeType)
+                },
+                onOpenMedia = { media ->
+                    ShortcutLauncher.openFile(this, media.uri, media.mimeType)
+                    finishOverlay()
+                },
+                onShareMedia = { media ->
+                    ShortcutLauncher.shareFile(this, media.uri, media.mimeType)
+                },
+                onCopyAnswer = { value ->
+                    ShortcutLauncher.copyToClipboard(this, "SpotLight", value)
+                    viewModel.notifyCopied(value)
+                },
+                onSwapCurrency = viewModel::toggleCurrencySwap,
+                onSelectTipSplit = viewModel::setTipSplitDivisor,
+                onOpenCalculator = {
+                    val calcIntent = Intent.makeMainSelectorActivity(
+                        Intent.ACTION_MAIN,
+                        Intent.CATEGORY_APP_CALCULATOR,
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
+                        startActivity(calcIntent)
+                        finishOverlay()
+                    } catch (_: Throwable) {
+                    }
+                },
+                onSelectFinish = viewModel::setFinish,
+                onSelectLayout = viewModel::setLayoutStyle,
+                onToggleFilesEnabled = viewModel::setFilesEnabled,
+                onToggleMediaEnabled = viewModel::setMediaEnabled,
+                onSelectAiProvider = viewModel::setAiProvider,
+                onSelectSearchProvider = viewModel::setSearchProvider,
+                onToggleLensShortcut = viewModel::setShowLensShortcut,
+                onToggleSongShortcut = viewModel::setShowSongShortcut,
+                onToggleOffHomeFrequent = viewModel::setShowOffHomeFrequent,
+                onToggleHomeExcluded = viewModel::toggleHomeExcludedPackage,
+                onRequestMediaPermission = {
+                    val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        arrayOf(
+                            Manifest.permission.READ_MEDIA_IMAGES,
+                            Manifest.permission.READ_MEDIA_VIDEO,
+                        )
+                    } else {
+                        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    }
+                    mediaPermissionLauncher.launch(perms)
+                },
+                onOpenUsageAccess = {
+                    ShortcutLauncher.openUsageAccessSettings(this)
+                },
+                onOpenAllFilesAccess = {
+                    ShortcutLauncher.openAllFilesAccessSettings(this)
+                },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        viewModel.resetForNewLaunch()
+        showIme()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshAppsAndPermissions()
+        showIme()
+    }
+
+    override fun onDestroy() {
+        try {
+            windowManager.removeCrossWindowBlurEnabledListener(blurListener)
+        } catch (_: Throwable) {
+        }
+        super.onDestroy()
+    }
+
+    private fun showIme() {
+        window.decorView.post {
+            WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.ime())
+        }
+    }
+
+    private fun finishOverlay() {
+        finish()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
+    }
+}

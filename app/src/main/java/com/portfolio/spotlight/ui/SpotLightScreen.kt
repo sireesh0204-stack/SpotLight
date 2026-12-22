@@ -1,0 +1,481 @@
+package com.portfolio.spotlight.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
+import com.portfolio.spotlight.data.FileMediaRepository
+import com.portfolio.spotlight.model.AiProvider
+import com.portfolio.spotlight.model.AppItem
+import com.portfolio.spotlight.model.FileItem
+import com.portfolio.spotlight.model.GlassFinish
+import com.portfolio.spotlight.model.LayoutStyle
+import com.portfolio.spotlight.model.MediaItem
+import com.portfolio.spotlight.model.SearchProvider
+import com.portfolio.spotlight.model.SearchScope
+import com.portfolio.spotlight.ui.components.ActiveAiSearchRow
+import com.portfolio.spotlight.ui.components.CompactIslandAppRibbon
+import com.portfolio.spotlight.ui.components.CompactSmartAnswerRibbon
+import com.portfolio.spotlight.ui.components.FilesResultPanel
+import com.portfolio.spotlight.ui.components.FramelessAppGridPanel
+import com.portfolio.spotlight.ui.components.HeroSearchBar
+import com.portfolio.spotlight.ui.components.HomeAppsExcludePicker
+import com.portfolio.spotlight.ui.components.IslandAiSearchOrbs
+import com.portfolio.spotlight.ui.components.IslandLaunchOrbs
+import com.portfolio.spotlight.ui.components.LaunchShortcutTilesRow
+import com.portfolio.spotlight.ui.components.MediaResultPanel
+import com.portfolio.spotlight.ui.components.ScopeSwitcherRow
+import com.portfolio.spotlight.ui.components.SettingsSheet
+import com.portfolio.spotlight.ui.components.SmartAnswerHeroCard
+import com.portfolio.spotlight.ui.glass.LiquidGlassPill
+import com.portfolio.spotlight.ui.motion.SpotLightMotion
+import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
+import com.portfolio.spotlight.ui.theme.SpotLightSkins
+import com.portfolio.spotlight.ui.theme.SpotLightSpacing
+import com.portfolio.spotlight.ui.theme.SpotLightTypography
+
+@Composable
+fun SpotLightScreen(
+    state: SpotLightUiState,
+    fileMediaRepo: FileMediaRepository,
+    isCrossWindowBlurEnabled: Boolean = true,
+    onDismiss: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSubmitQuery: () -> Unit,
+    onSelectScope: (SearchScope) -> Unit,
+    onToggleIslandExpanded: () -> Unit,
+    onSetShowSettings: (Boolean) -> Unit,
+    onSetShowHomePicker: (Boolean) -> Unit,
+    onAppClick: (AppItem) -> Unit,
+    onAiClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onLensClick: () -> Unit,
+    onSongClick: () -> Unit,
+    onOpenFile: (FileItem) -> Unit,
+    onShareFile: (FileItem) -> Unit,
+    onOpenMedia: (MediaItem) -> Unit,
+    onShareMedia: (MediaItem) -> Unit,
+    onCopyAnswer: (String) -> Unit,
+    onSwapCurrency: () -> Unit,
+    onSelectTipSplit: (Int) -> Unit,
+    onOpenCalculator: () -> Unit,
+    onSelectFinish: (GlassFinish) -> Unit,
+    onSelectLayout: (LayoutStyle) -> Unit,
+    onToggleFilesEnabled: (Boolean) -> Unit,
+    onToggleMediaEnabled: (Boolean) -> Unit,
+    onSelectAiProvider: (AiProvider) -> Unit,
+    onSelectSearchProvider: (SearchProvider) -> Unit,
+    onToggleLensShortcut: (Boolean) -> Unit,
+    onToggleSongShortcut: (Boolean) -> Unit,
+    onToggleOffHomeFrequent: (Boolean) -> Unit,
+    onToggleHomeExcluded: (String) -> Unit,
+    onRequestMediaPermission: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
+    onOpenAllFilesAccess: () -> Unit,
+) {
+    val skin = SpotLightSkins.forFinish(state.settings.finish)
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(state.showSettings, state.showHomeAppPicker) {
+        if (!state.showSettings && !state.showHomeAppPicker) {
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    val effectiveScrim = if (isCrossWindowBlurEnabled) {
+        skin.backdropScrim
+    } else {
+        skin.backdropScrim.copy(alpha = if (skin.isLight) 0.78f else 0.72f)
+    }
+
+    CompositionLocalProvider(LocalSpotLightSkin provides skin) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(effectiveScrim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        when {
+                            state.showHomeAppPicker -> onSetShowHomePicker(false)
+                            state.showSettings -> onSetShowSettings(false)
+                            else -> onDismiss()
+                        }
+                    },
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = SpotLightSpacing.gutter, vertical = 12.dp),
+        ) {
+            // Copied toast pill at top
+            AnimatedVisibility(
+                visible = state.copiedToast != null,
+                enter = fadeIn(tween(150)) + slideInVertically { -it / 2 },
+                exit = fadeOut(tween(150)) + slideOutVertically { -it / 2 },
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                LiquidGlassPill(active = true) {
+                    Text(
+                        text = state.copiedToast.orEmpty(),
+                        style = SpotLightTypography.buttonLabel,
+                        color = skin.activePillInk,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
+            // Main overlay content (blocks backdrop click)
+            val contentModifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+
+            when {
+                state.showHomeAppPicker -> {
+                    HomeAppsExcludePicker(
+                        allApps = state.allApps,
+                        excludedPackages = state.settings.homeScreenPackages,
+                        onTogglePackage = onToggleHomeExcluded,
+                        onDone = { onSetShowHomePicker(false) },
+                        modifier = contentModifier.align(Alignment.BottomCenter),
+                    )
+                }
+
+                state.showSettings -> {
+                    SettingsSheet(
+                        settings = state.settings,
+                        hasUsageAccess = state.hasUsageAccess,
+                        hasAllFilesAccess = state.hasAllFilesAccess,
+                        onClose = { onSetShowSettings(false) },
+                        onToggleFiles = onToggleFilesEnabled,
+                        onToggleMedia = onToggleMediaEnabled,
+                        onSelectAi = onSelectAiProvider,
+                        onSelectSearch = onSelectSearchProvider,
+                        onSelectLayout = onSelectLayout,
+                        onToggleLens = onToggleLensShortcut,
+                        onToggleSong = onToggleSongShortcut,
+                        onToggleOffHome = onToggleOffHomeFrequent,
+                        onSelectFinish = onSelectFinish,
+                        onOpenHomePicker = { onSetShowHomePicker(true) },
+                        onOpenUsageAccess = onOpenUsageAccess,
+                        onOpenAllFilesAccess = onOpenAllFilesAccess,
+                        modifier = contentModifier.align(Alignment.BottomCenter),
+                    )
+                }
+
+                else -> {
+                    val isTop = state.settings.layoutStyle == LayoutStyle.TOP_CLASSIC
+                    val align = if (isTop) Alignment.TopCenter else Alignment.BottomCenter
+
+                    Column(
+                        modifier = contentModifier.align(align),
+                        verticalArrangement = Arrangement.spacedBy(SpotLightSpacing.panelGap),
+                    ) {
+                        if (isTop) {
+                            // Top Classic: search bar first, results below
+                            HeroSearchBar(
+                                query = state.query,
+                                focusRequester = focusRequester,
+                                showExpandChevron = false,
+                                isExpanded = true,
+                                onQueryChange = onQueryChange,
+                                onSubmit = onSubmitQuery,
+                                onVoiceClick = onSongClick,
+                                onToggleExpand = onToggleIslandExpanded,
+                                onOpenSettings = { onSetShowSettings(true) },
+                            )
+                            if (state.query.isBlank()) {
+                                LaunchShortcutTilesRow(
+                                    aiProvider = state.settings.aiProvider,
+                                    searchProvider = state.settings.searchProvider,
+                                    showLens = state.settings.showLensShortcut,
+                                    showSong = state.settings.showSongShortcut,
+                                    onAiClick = onAiClick,
+                                    onSearchClick = onSearchClick,
+                                    onLensClick = onLensClick,
+                                    onSongClick = onSongClick,
+                                )
+                            } else {
+                                ActiveAiSearchRow(
+                                    aiProvider = state.settings.aiProvider,
+                                    searchProvider = state.settings.searchProvider,
+                                    onAiClick = onAiClick,
+                                    onSearchClick = onSearchClick,
+                                )
+                                ScopeSwitcherRow(
+                                    activeScope = state.activeScope,
+                                    filesEnabled = state.settings.filesEnabled,
+                                    mediaEnabled = state.settings.mediaEnabled,
+                                    onSelectScope = onSelectScope,
+                                )
+                            }
+                            ResultsPanelSection(
+                                state = state,
+                                fileMediaRepo = fileMediaRepo,
+                                onAppClick = onAppClick,
+                                onOpenFile = onOpenFile,
+                                onShareFile = onShareFile,
+                                onOpenMedia = onOpenMedia,
+                                onShareMedia = onShareMedia,
+                                onCopyAnswer = onCopyAnswer,
+                                onSwapCurrency = onSwapCurrency,
+                                onSelectTipSplit = onSelectTipSplit,
+                                onOpenCalculator = onOpenCalculator,
+                                onRequestMediaPermission = onRequestMediaPermission,
+                                onOpenAllFilesAccess = onOpenAllFilesAccess,
+                            )
+                        } else if (state.settings.layoutStyle == LayoutStyle.TITANIUM_ISLAND && !state.isIslandExpanded) {
+                            // Compact Titanium Island (default): single sleek capsule hugging keyboard
+                            val smart = state.smartAnswer
+                            when {
+                                smart != null && smart.isCompactPreferred -> {
+                                    CompactSmartAnswerRibbon(
+                                        answer = smart,
+                                        onCopy = onCopyAnswer,
+                                        trailingOrbs = {
+                                            IslandAiSearchOrbs(
+                                                aiLabel = state.settings.aiProvider.label,
+                                                searchLabel = state.settings.searchProvider.label,
+                                                onAiClick = onAiClick,
+                                                onSearchClick = onSearchClick,
+                                            )
+                                        },
+                                    )
+                                }
+
+                                smart != null -> {
+                                    SmartAnswerHeroCard(
+                                        answer = smart,
+                                        onCopy = onCopyAnswer,
+                                        onSwapCurrency = onSwapCurrency,
+                                        onSelectSplit = onSelectTipSplit,
+                                        onOpenCalculator = onOpenCalculator,
+                                    )
+                                    ActiveAiSearchRow(
+                                        aiProvider = state.settings.aiProvider,
+                                        searchProvider = state.settings.searchProvider,
+                                        onAiClick = onAiClick,
+                                        onSearchClick = onSearchClick,
+                                    )
+                                }
+
+                                state.query.isBlank() -> {
+                                    if (state.settings.showOffHomeFrequent && state.offHomeApps.isNotEmpty()) {
+                                        CompactIslandAppRibbon(
+                                            apps = state.offHomeApps,
+                                            onAppClick = onAppClick,
+                                            trailingOrbs = {
+                                                IslandLaunchOrbs(
+                                                    showLens = state.settings.showLensShortcut,
+                                                    showSong = state.settings.showSongShortcut,
+                                                    aiLabel = state.settings.aiProvider.label,
+                                                    searchLabel = state.settings.searchProvider.label,
+                                                    onLensClick = onLensClick,
+                                                    onSongClick = onSongClick,
+                                                    onAiClick = onAiClick,
+                                                    onSearchClick = onSearchClick,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    CompactIslandAppRibbon(
+                                        apps = state.matchedApps,
+                                        onAppClick = onAppClick,
+                                        trailingOrbs = {
+                                            IslandAiSearchOrbs(
+                                                aiLabel = state.settings.aiProvider.label,
+                                                searchLabel = state.settings.searchProvider.label,
+                                                onAiClick = onAiClick,
+                                                onSearchClick = onSearchClick,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+
+                            HeroSearchBar(
+                                query = state.query,
+                                focusRequester = focusRequester,
+                                showExpandChevron = true,
+                                isExpanded = false,
+                                onQueryChange = onQueryChange,
+                                onSubmit = onSubmitQuery,
+                                onVoiceClick = onSongClick,
+                                onToggleExpand = onToggleIslandExpanded,
+                                onOpenSettings = { onSetShowSettings(true) },
+                            )
+                        } else {
+                            // Thumb Deck (or expanded Titanium Island): panels above, shortcuts, search bar docked to keyboard
+                            ResultsPanelSection(
+                                state = state,
+                                fileMediaRepo = fileMediaRepo,
+                                onAppClick = onAppClick,
+                                onOpenFile = onOpenFile,
+                                onShareFile = onShareFile,
+                                onOpenMedia = onOpenMedia,
+                                onShareMedia = onShareMedia,
+                                onCopyAnswer = onCopyAnswer,
+                                onSwapCurrency = onSwapCurrency,
+                                onSelectTipSplit = onSelectTipSplit,
+                                onOpenCalculator = onOpenCalculator,
+                                onRequestMediaPermission = onRequestMediaPermission,
+                                onOpenAllFilesAccess = onOpenAllFilesAccess,
+                            )
+
+                            if (state.query.isBlank()) {
+                                LaunchShortcutTilesRow(
+                                    aiProvider = state.settings.aiProvider,
+                                    searchProvider = state.settings.searchProvider,
+                                    showLens = state.settings.showLensShortcut,
+                                    showSong = state.settings.showSongShortcut,
+                                    onAiClick = onAiClick,
+                                    onSearchClick = onSearchClick,
+                                    onLensClick = onLensClick,
+                                    onSongClick = onSongClick,
+                                )
+                            } else {
+                                ScopeSwitcherRow(
+                                    activeScope = state.activeScope,
+                                    filesEnabled = state.settings.filesEnabled,
+                                    mediaEnabled = state.settings.mediaEnabled,
+                                    onSelectScope = onSelectScope,
+                                )
+                                ActiveAiSearchRow(
+                                    aiProvider = state.settings.aiProvider,
+                                    searchProvider = state.settings.searchProvider,
+                                    onAiClick = onAiClick,
+                                    onSearchClick = onSearchClick,
+                                )
+                            }
+
+                            HeroSearchBar(
+                                query = state.query,
+                                focusRequester = focusRequester,
+                                showExpandChevron = state.settings.layoutStyle == LayoutStyle.TITANIUM_ISLAND,
+                                isExpanded = state.isIslandExpanded,
+                                onQueryChange = onQueryChange,
+                                onSubmit = onSubmitQuery,
+                                onVoiceClick = onSongClick,
+                                onToggleExpand = onToggleIslandExpanded,
+                                onOpenSettings = { onSetShowSettings(true) },
+                            )
+                        }
+
+                        if (!isTop) Spacer(Modifier.height(2.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultsPanelSection(
+    state: SpotLightUiState,
+    fileMediaRepo: FileMediaRepository,
+    onAppClick: (AppItem) -> Unit,
+    onOpenFile: (FileItem) -> Unit,
+    onShareFile: (FileItem) -> Unit,
+    onOpenMedia: (MediaItem) -> Unit,
+    onShareMedia: (MediaItem) -> Unit,
+    onCopyAnswer: (String) -> Unit,
+    onSwapCurrency: () -> Unit,
+    onSelectTipSplit: (Int) -> Unit,
+    onOpenCalculator: () -> Unit,
+    onRequestMediaPermission: () -> Unit,
+    onOpenAllFilesAccess: () -> Unit,
+) {
+    val smart = state.smartAnswer
+    if (smart != null && state.activeScope == SearchScope.APPS) {
+        SmartAnswerHeroCard(
+            answer = smart,
+            onCopy = onCopyAnswer,
+            onSwapCurrency = onSwapCurrency,
+            onSelectSplit = onSelectTipSplit,
+            onOpenCalculator = onOpenCalculator,
+        )
+        return
+    }
+
+    when {
+        state.query.isBlank() -> {
+            if (state.settings.showOffHomeFrequent && state.offHomeApps.isNotEmpty()) {
+                FramelessAppGridPanel(
+                    title = "Off-Home Frequent",
+                    badgeText = "Not on home",
+                    apps = state.offHomeApps,
+                    onAppClick = onAppClick,
+                )
+            }
+        }
+
+        state.activeScope == SearchScope.FILES -> {
+            FilesResultPanel(
+                files = state.matchedFiles,
+                isLoading = state.isLoadingLazyScope,
+                hasAllFilesAccess = state.hasAllFilesAccess,
+                onOpenFile = onOpenFile,
+                onShareFile = onShareFile,
+                onGrantAllFiles = onOpenAllFilesAccess,
+            )
+        }
+
+        state.activeScope == SearchScope.MEDIA -> {
+            MediaResultPanel(
+                media = state.matchedMedia,
+                isLoading = state.isLoadingLazyScope,
+                hasMediaPermission = state.hasMediaPermission,
+                fileMediaRepo = fileMediaRepo,
+                onOpenMedia = onOpenMedia,
+                onShareMedia = onShareMedia,
+                onRequestPermission = onRequestMediaPermission,
+            )
+        }
+
+        state.matchedApps.isNotEmpty() -> {
+            FramelessAppGridPanel(
+                title = "Apps",
+                badgeText = "${state.matchedApps.size} matched",
+                apps = state.matchedApps,
+                onAppClick = onAppClick,
+            )
+        }
+    }
+}

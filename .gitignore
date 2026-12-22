@@ -16,3 +16,7 @@ backup/
 shots/
 *.apk
 *.idsig
+local.properties
+.idea/
+*.iml
+app/build/

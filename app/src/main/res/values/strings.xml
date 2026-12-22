@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SpotLight</string>
+    <string name="assist_service_label">SpotLight Assist</string>
+    <string name="tile_label">SpotLight</string>
+</resources>

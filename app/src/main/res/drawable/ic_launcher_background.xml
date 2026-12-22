@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Dark titanium-obsidian radial backdrop -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="38"
+                android:centerY="32"
+                android:gradientRadius="78">
+                <item android:offset="0.0" android:color="#FF322E29" />
+                <item android:offset="0.52" android:color="#FF1D1B18" />
+                <item android:offset="1.0" android:color="#FF0D0C0B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle warm diagonal spotlight beam cone -->
+    <path android:pathData="M0,0 L56,0 L86,82 L18,108 L0,52 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="16"
+                android:startY="8"
+                android:endX="68"
+                android:endY="78">
+                <item android:offset="0.0" android:color="#2EFFF5E4" />
+                <item android:offset="0.45" android:color="#12FFF3DF" />
+                <item android:offset="1.0" android:color="#00000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
