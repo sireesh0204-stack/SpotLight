@@ -2,6 +2,7 @@ package com.portfolio.spotlight.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -160,7 +162,9 @@ fun FramelessAppTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp),
         )
     }
 }
@@ -179,16 +183,17 @@ fun CompactIslandAppRibbon(
     LiquidGlassContainer(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val visible = apps.take(4)
@@ -202,7 +207,7 @@ fun CompactIslandAppRibbon(
                     visible.forEach { app ->
                         FramelessAppTile(
                             app = app,
-                            iconSize = 42.dp,
+                            iconSize = 40.dp,
                             onClick = { onAppClick(app) },
                             modifier = Modifier.weight(1f),
                         )
@@ -214,13 +219,13 @@ fun CompactIslandAppRibbon(
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(38.dp)
+                    .height(36.dp)
                     .background(skin.divider),
             )
             Spacer(Modifier.width(10.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 trailingOrbs()
@@ -241,7 +246,31 @@ fun ActionOrbButton(
     val bgBrush = if (highlighted) {
         Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))
     } else {
-        Brush.verticalGradient(listOf(skin.keyFill, skin.keyFill.copy(alpha = skin.keyFill.alpha * 0.65f)))
+        Brush.verticalGradient(
+            listOf(
+                skin.glassStart.copy(alpha = 0.72f),
+                skin.glassEnd.copy(alpha = 0.84f),
+            )
+        )
+    }
+    val rimBrush = if (highlighted) {
+        Brush.linearGradient(
+            colors = listOf(
+                skin.rimTopLeft,
+                skin.rimBottomRight.copy(alpha = 0.45f),
+            ),
+            start = Offset.Zero,
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                skin.rimTopLeft.copy(alpha = 0.34f),
+                skin.rimBottomRight,
+            ),
+            start = Offset.Zero,
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+        )
     }
     Box(
         modifier = modifierSafeSemantics(
@@ -249,6 +278,7 @@ fun ActionOrbButton(
                 .size(size)
                 .clip(CircleShape)
                 .background(bgBrush)
+                .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape)
                 .tactilePress(role = Role.Button, onClick = onClick),
             contentDescription = contentDescription,
         ),

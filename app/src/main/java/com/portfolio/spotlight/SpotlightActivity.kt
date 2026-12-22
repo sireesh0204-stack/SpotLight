@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.CalendarContract
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,9 +28,10 @@ import java.util.function.Consumer
 class SpotlightActivity : ComponentActivity() {
 
     private val viewModel: SpotLightViewModel by viewModels()
+    private var blurApplyFailed = false
     private var crossWindowBlurEnabled by mutableStateOf(true)
     private val blurListener = Consumer<Boolean> { enabled ->
-        crossWindowBlurEnabled = enabled
+        crossWindowBlurEnabled = enabled && !blurApplyFailed
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,6 +141,24 @@ class SpotlightActivity : ComponentActivity() {
                     } catch (_: Throwable) {
                     }
                 },
+                onOpenCalendar = {
+                    val calIntent = Intent.makeMainSelectorActivity(
+                        Intent.ACTION_MAIN,
+                        Intent.CATEGORY_APP_CALENDAR,
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val fallback = Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
+                        startActivity(calIntent)
+                        finishOverlay()
+                    } catch (_: Throwable) {
+                        try {
+                            startActivity(fallback)
+                            finishOverlay()
+                        } catch (_: Throwable) {
+                        }
+                    }
+                },
                 onSelectFinish = viewModel::setFinish,
                 onSelectLayout = viewModel::setLayoutStyle,
                 onToggleFilesEnabled = viewModel::setFilesEnabled,
@@ -160,6 +180,9 @@ class SpotlightActivity : ComponentActivity() {
                     }
                     mediaPermissionLauncher.launch(perms)
                 },
+                onOpenAssistantSettings = {
+                    ShortcutLauncher.openDefaultAssistantSettings(this)
+                },
                 onOpenUsageAccess = {
                     ShortcutLauncher.openUsageAccessSettings(this)
                 },
@@ -171,13 +194,13 @@ class SpotlightActivity : ComponentActivity() {
 
         // Apply live window blur only after setContent installs PhoneWindow.mDecor (BUG-001)
         try {
-            window.decorView
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.setBackgroundBlurRadius(SpotLightMotion.BackdropBlurRadiusPx)
             window.attributes = window.attributes.apply {
                 blurBehindRadius = SpotLightMotion.BackdropBlurRadiusPx
             }
-        } catch (_: Throwable) {
+        } catch (_: RuntimeException) {
+            blurApplyFailed = true
             crossWindowBlurEnabled = false
         }
     }

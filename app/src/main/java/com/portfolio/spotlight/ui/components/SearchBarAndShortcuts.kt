@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -70,14 +71,14 @@ fun HeroSearchBar(
     LiquidGlassPill(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp),
+            .height(52.dp),
         active = false,
         skin = skin,
         content = {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 6.dp),
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -114,63 +115,63 @@ fun HeroSearchBar(
                     )
                 }
 
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
 
                 if (query.isNotEmpty()) {
                     ActionOrbButton(
                         onClick = { onQueryChange("") },
                         contentDescription = "Clear search",
-                        size = 38.dp,
+                        size = 36.dp,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = null,
                             tint = skin.textPrimary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 } else {
                     ActionOrbButton(
                         onClick = onVoiceClick,
                         contentDescription = "Voice search",
-                        size = 38.dp,
+                        size = 36.dp,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Mic,
                             contentDescription = null,
                             tint = skin.textSecondary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }
 
                 if (showExpandChevron) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(6.dp))
                     ActionOrbButton(
                         onClick = onToggleExpand,
                         contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        size = 38.dp,
+                        size = 36.dp,
                     ) {
                         Icon(
                             imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                             contentDescription = null,
                             tint = skin.textPrimary,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
 
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
                 ActionOrbButton(
                     onClick = onOpenSettings,
                     contentDescription = "Settings",
-                    size = 38.dp,
+                    size = 36.dp,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = null,
                         tint = skin.textPrimary,
-                        modifier = Modifier.size(19.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -295,7 +296,7 @@ fun ActiveAiSearchRow(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -325,7 +326,7 @@ fun ActiveAiSearchRow(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -388,7 +389,9 @@ fun ScopeSwitcherRow(
                     .tactilePress { onSelectScope(scope) },
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -421,25 +424,25 @@ fun IslandAiSearchOrbs(
     ActionOrbButton(
         onClick = onAiClick,
         contentDescription = "Ask $aiLabel",
-        size = 40.dp,
+        size = 38.dp,
     ) {
         Icon(
             imageVector = Icons.Rounded.AutoAwesome,
             contentDescription = null,
             tint = GeminiBrandColor,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(17.dp),
         )
     }
     ActionOrbButton(
         onClick = onSearchClick,
         contentDescription = searchLabel,
-        size = 40.dp,
+        size = 38.dp,
     ) {
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = null,
             tint = GoogleBrandColor,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(17.dp),
         )
     }
 }
@@ -460,26 +463,26 @@ fun IslandLaunchOrbs(
         ActionOrbButton(
             onClick = onLensClick,
             contentDescription = "Google Lens",
-            size = 40.dp,
+            size = 38.dp,
         ) {
             Icon(
                 imageVector = Icons.Rounded.CenterFocusWeak,
                 contentDescription = null,
                 tint = skin.textPrimary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     } else {
         ActionOrbButton(
             onClick = onAiClick,
             contentDescription = "Ask $aiLabel",
-            size = 40.dp,
+            size = 38.dp,
         ) {
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
                 tint = GeminiBrandColor,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     }
@@ -488,26 +491,26 @@ fun IslandLaunchOrbs(
         ActionOrbButton(
             onClick = onSongClick,
             contentDescription = "Song Search",
-            size = 40.dp,
+            size = 38.dp,
         ) {
             Icon(
                 imageVector = Icons.Rounded.MusicNote,
                 contentDescription = null,
                 tint = skin.textPrimary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     } else {
         ActionOrbButton(
             onClick = onSearchClick,
             contentDescription = searchLabel,
-            size = 40.dp,
+            size = 38.dp,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
                 tint = GoogleBrandColor,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
     }

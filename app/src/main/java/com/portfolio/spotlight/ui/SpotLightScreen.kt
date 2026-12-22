@@ -85,6 +85,7 @@ fun SpotLightScreen(
     onSwapCurrency: () -> Unit,
     onSelectTipSplit: (Int) -> Unit,
     onOpenCalculator: () -> Unit,
+    onOpenCalendar: () -> Unit = {},
     onSelectFinish: (GlassFinish) -> Unit,
     onSelectLayout: (LayoutStyle) -> Unit,
     onToggleFilesEnabled: (Boolean) -> Unit,
@@ -96,6 +97,7 @@ fun SpotLightScreen(
     onToggleOffHomeFrequent: (Boolean) -> Unit,
     onToggleHomeExcluded: (String) -> Unit,
     onRequestMediaPermission: () -> Unit,
+    onOpenAssistantSettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
 ) {
@@ -191,6 +193,7 @@ fun SpotLightScreen(
                         onToggleOffHome = onToggleOffHomeFrequent,
                         onSelectFinish = onSelectFinish,
                         onOpenHomePicker = { onSetShowHomePicker(true) },
+                        onOpenAssistantSettings = onOpenAssistantSettings,
                         onOpenUsageAccess = onOpenUsageAccess,
                         onOpenAllFilesAccess = onOpenAllFilesAccess,
                         modifier = contentModifier.align(Alignment.BottomCenter),
@@ -255,6 +258,7 @@ fun SpotLightScreen(
                                 onSwapCurrency = onSwapCurrency,
                                 onSelectTipSplit = onSelectTipSplit,
                                 onOpenCalculator = onOpenCalculator,
+                                onOpenCalendar = onOpenCalendar,
                                 onRequestMediaPermission = onRequestMediaPermission,
                                 onOpenAllFilesAccess = onOpenAllFilesAccess,
                             )
@@ -284,13 +288,29 @@ fun SpotLightScreen(
                                         onSwapCurrency = onSwapCurrency,
                                         onSelectSplit = onSelectTipSplit,
                                         onOpenCalculator = onOpenCalculator,
+                                        onOpenCalendar = onOpenCalendar,
                                     )
-                                    ActiveAiSearchRow(
-                                        aiProvider = state.settings.aiProvider,
-                                        searchProvider = state.settings.searchProvider,
-                                        onAiClick = onAiClick,
-                                        onSearchClick = onSearchClick,
-                                    )
+                                    if (state.matchedApps.isNotEmpty()) {
+                                        CompactIslandAppRibbon(
+                                            apps = state.matchedApps,
+                                            onAppClick = onAppClick,
+                                            trailingOrbs = {
+                                                IslandAiSearchOrbs(
+                                                    aiLabel = state.settings.aiProvider.label,
+                                                    searchLabel = state.settings.searchProvider.label,
+                                                    onAiClick = onAiClick,
+                                                    onSearchClick = onSearchClick,
+                                                )
+                                            },
+                                        )
+                                    } else {
+                                        ActiveAiSearchRow(
+                                            aiProvider = state.settings.aiProvider,
+                                            searchProvider = state.settings.searchProvider,
+                                            onAiClick = onAiClick,
+                                            onSearchClick = onSearchClick,
+                                        )
+                                    }
                                 }
 
                                 state.query.isBlank() -> {
@@ -355,6 +375,7 @@ fun SpotLightScreen(
                                 onSwapCurrency = onSwapCurrency,
                                 onSelectTipSplit = onSelectTipSplit,
                                 onOpenCalculator = onOpenCalculator,
+                                onOpenCalendar = onOpenCalendar,
                                 onRequestMediaPermission = onRequestMediaPermission,
                                 onOpenAllFilesAccess = onOpenAllFilesAccess,
                             )
@@ -419,6 +440,7 @@ private fun ResultsPanelSection(
     onSwapCurrency: () -> Unit,
     onSelectTipSplit: (Int) -> Unit,
     onOpenCalculator: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onRequestMediaPermission: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
 ) {
@@ -430,7 +452,16 @@ private fun ResultsPanelSection(
             onSwapCurrency = onSwapCurrency,
             onSelectSplit = onSelectTipSplit,
             onOpenCalculator = onOpenCalculator,
+            onOpenCalendar = onOpenCalendar,
         )
+        if (state.matchedApps.isNotEmpty()) {
+            FramelessAppGridPanel(
+                title = "Apps",
+                badgeText = "${state.matchedApps.size} matched",
+                apps = state.matchedApps.take(4),
+                onAppClick = onAppClick,
+            )
+        }
         return
     }
 

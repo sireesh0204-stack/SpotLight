@@ -218,4 +218,39 @@ sealed interface SmartAnswer {
         override val eyebrow: String get() = "World Time"
         override val isCompactPreferred: Boolean get() = true
     }
+
+    data class CityClock(
+        val code: String,
+        val city: String,
+        val timeText: String,
+        val offsetText: String,
+    )
+
+    data class WorldClockBoardAnswer(
+        val clocks: List<CityClock>,
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer {
+        override val eyebrow: String get() = "World Clock"
+    }
+
+    data class CalendarDayCell(
+        val dayShort: String,
+        val dayNum: String,
+        val isHighlighted: Boolean,
+    )
+
+    data class CalendarDateAnswer(
+        val dayTitle: String,
+        val monthYear: String,
+        val weekLabel: String,
+        val weekDays: List<CalendarDayCell>,
+        val selectedIndex: Int,
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer {
+        override val eyebrow: String get() = weekLabel
+    }
 }

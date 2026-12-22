@@ -58,6 +58,17 @@ class SmartAnswerEngineTest {
     }
 
     @Test
+    fun evaluatesFlexibleCurrencyPhrases() {
+        assertEquals(84.20, (SmartAnswerEngine.evaluate("usd to inr") as SmartAnswer.CurrencyAnswer).converted, 0.01)
+        assertEquals(84.20, (SmartAnswerEngine.evaluate("currency") as SmartAnswer.CurrencyAnswer).converted, 0.01)
+        assertEquals(37890.0, (SmartAnswerEngine.evaluate("450 usd inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+        assertEquals(37890.0, (SmartAnswerEngine.evaluate("\$450 to inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+        assertEquals(37890.0, (SmartAnswerEngine.evaluate("\$450") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+        assertEquals(84200.0, (SmartAnswerEngine.evaluate("1,000 usd to inr") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+        assertEquals(37890.0, (SmartAnswerEngine.evaluate("450 dollars to rupees") as SmartAnswer.CurrencyAnswer).converted, 0.1)
+    }
+
+    @Test
     fun evaluatesUnitConversions() {
         val kmToMi = SmartAnswerEngine.evaluate("10 km to miles") as? SmartAnswer.UnitAnswer
         assertNotNull(kmToMi)
@@ -70,14 +81,49 @@ class SmartAnswerEngineTest {
     }
 
     @Test
-    fun evaluatesWorldTime() {
+    fun evaluatesWorldTimeAndWorldClockBoard() {
         val fixedNow = Instant.parse("2026-12-22T12:58:00Z")
         val ist = ZoneId.of("Asia/Kolkata")
-        val answer = SmartAnswerEngine.evaluate("tokyo time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
-        assertNotNull(answer)
-        assertEquals("Tokyo", answer!!.cityLabel)
-        assertTrue(answer.heroValue.startsWith("21:58"))
-        assertTrue(answer.subtitle.contains("+3h 30m"))
+        val tokyo = SmartAnswerEngine.evaluate("tokyo time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+        assertNotNull(tokyo)
+        assertEquals("Tokyo", tokyo!!.cityLabel)
+        assertTrue(tokyo.heroValue.startsWith("21:58"))
+        assertTrue(tokyo.subtitle.contains("+3h 30m"))
+
+        val timeTokyo = SmartAnswerEngine.evaluate("time tokyo", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("Tokyo", timeTokyo?.cityLabel)
+
+        val est = SmartAnswerEngine.evaluate("est", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("EST", est?.cityLabel)
+
+        val seattle = SmartAnswerEngine.evaluate("seattle time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("Seattle", seattle?.cityLabel)
+
+        val board = SmartAnswerEngine.evaluate("world clock", now = fixedNow, localZone = ist) as? SmartAnswer.WorldClockBoardAnswer
+        assertNotNull(board)
+        assertEquals(4, board!!.clocks.size)
+        assertEquals("NYC", board.clocks[0].code)
+        assertEquals("TYO", board.clocks[3].code)
+    }
+
+    @Test
+    fun evaluatesCalendarAndRelativeDates() {
+        val fixedNow = Instant.parse("2026-12-22T12:58:00Z")
+        val ist = ZoneId.of("Asia/Kolkata")
+
+        val today = SmartAnswerEngine.evaluate("calendar", now = fixedNow, localZone = ist) as? SmartAnswer.CalendarDateAnswer
+        assertNotNull(today)
+        assertEquals(7, today!!.weekDays.size)
+        assertTrue(today.heroValue.contains("22 Dec 2026"))
+        assertTrue(today.weekLabel.contains("Week 52"))
+        assertTrue(today.subtitle.startsWith("Today"))
+
+        val tomorrow = SmartAnswerEngine.evaluate("tomorrow", now = fixedNow, localZone = ist) as? SmartAnswer.CalendarDateAnswer
+        assertTrue(tomorrow!!.heroValue.contains("23 Dec 2026"))
+        assertTrue(tomorrow.subtitle.startsWith("Tomorrow"))
+
+        val inTen = SmartAnswerEngine.evaluate("in 10 days", now = fixedNow, localZone = ist) as? SmartAnswer.CalendarDateAnswer
+        assertTrue(inTen!!.heroValue.contains("1 Jan 2027"))
     }
 
     @Test
@@ -85,7 +131,7 @@ class SmartAnswerEngineTest {
         assertNull(SmartAnswerEngine.evaluate("trip"))
         assertNull(SmartAnswerEngine.evaluate("maps"))
         assertNull(SmartAnswerEngine.evaluate(""))
-        assertNull(SmartAnswerEngine.evaluate("hi"))
+        assertNull(SmartAnswerEngine.evaluate("g"))
     }
 
     @Test

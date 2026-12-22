@@ -151,6 +151,18 @@ object ShortcutLauncher {
         startSafe(context, intent)
     }
 
+    fun openDefaultAssistantSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!startSafe(context, intent)) {
+            startSafe(
+                context,
+                Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
     fun openAllFilesAccessSettings(context: Context) {
         val intent = Intent(
             Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,

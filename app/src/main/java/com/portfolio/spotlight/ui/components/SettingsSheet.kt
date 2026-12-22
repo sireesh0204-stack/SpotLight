@@ -71,6 +71,7 @@ fun SettingsSheet(
     onToggleOffHome: (Boolean) -> Unit,
     onSelectFinish: (GlassFinish) -> Unit,
     onOpenHomePicker: () -> Unit,
+    onOpenAssistantSettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
     modifier: Modifier = Modifier,
@@ -286,6 +287,21 @@ fun SettingsSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LiquidGlassPill(
+                    active = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .tactilePress(onClick = onOpenAssistantSettings),
+                ) {
+                    Text(
+                        text = "Default assistant",
+                        style = SpotLightTypography.metaMono,
+                        color = skin.activePillInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    )
+                }
+                LiquidGlassPill(
                     modifier = Modifier
                         .weight(1f)
                         .tactilePress(onClick = onOpenHomePicker),
@@ -296,33 +312,44 @@ fun SettingsSheet(
                         color = skin.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     )
                 }
-                if (!hasUsageAccess) {
-                    LiquidGlassPill(
-                        modifier = Modifier.tactilePress(onClick = onOpenUsageAccess),
-                    ) {
-                        Text(
-                            text = "Usage access",
-                            style = SpotLightTypography.metaMono,
-                            color = skin.textSecondary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                        )
+            }
+
+            if (!hasUsageAccess || !hasAllFilesAccess) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!hasUsageAccess) {
+                        LiquidGlassPill(
+                            modifier = Modifier
+                                .weight(1f)
+                                .tactilePress(onClick = onOpenUsageAccess),
+                        ) {
+                            Text(
+                                text = "Usage access",
+                                style = SpotLightTypography.metaMono,
+                                color = skin.textSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            )
+                        }
                     }
-                }
-                if (!hasAllFilesAccess) {
-                    LiquidGlassPill(
-                        modifier = Modifier.tactilePress(onClick = onOpenAllFilesAccess),
-                    ) {
-                        Text(
-                            text = "Files access",
-                            style = SpotLightTypography.metaMono,
-                            color = skin.textSecondary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                        )
+                    if (!hasAllFilesAccess) {
+                        LiquidGlassPill(
+                            modifier = Modifier
+                                .weight(1f)
+                                .tactilePress(onClick = onOpenAllFilesAccess),
+                        ) {
+                            Text(
+                                text = "Files access",
+                                style = SpotLightTypography.metaMono,
+                                color = skin.textSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            )
+                        }
                     }
                 }
             }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -75,6 +76,7 @@ fun LiquidGlassContainer(
     borderWidth: Dp = 1.dp,
     skin: SpotLightSkinPalette = LocalSpotLightSkin.current,
     sheenStrength: Float = if (skin.isLight) 0.45f else 0.26f,
+    contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val fillBrush = remember(skin.glassStart, skin.glassEnd) {
@@ -109,6 +111,7 @@ fun LiquidGlassContainer(
             .background(fillBrush)
             .then(sheenModifier)
             .border(width = borderWidth, brush = rimBrush, shape = shape),
+        contentAlignment = contentAlignment,
         content = content,
     )
 }
@@ -134,6 +137,7 @@ fun LiquidGlassPill(
                     color = if (skin.isLight) Color(0x33FFFFFF) else Color(0xB3FFFFFF),
                     shape = shape,
                 ),
+            contentAlignment = Alignment.Center,
             content = content,
         )
     } else {
@@ -142,6 +146,7 @@ fun LiquidGlassPill(
             shape = shape,
             skin = skin,
             sheenStrength = if (skin.isLight) 0.4f else 0.24f,
+            contentAlignment = Alignment.Center,
             content = content,
         )
     }
