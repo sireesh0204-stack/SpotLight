@@ -132,6 +132,7 @@ data class SpotLightSettings(
     val mediaEnabled: Boolean = true,
     val contactsEnabled: Boolean = true,
     val clipboardSuggestionsEnabled: Boolean = false,
+    val autoOpenSingleApp: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val searchProvider: SearchProvider = SearchProvider.GOOGLE,
     val showLensShortcut: Boolean = true,

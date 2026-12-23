@@ -66,6 +66,7 @@ fun SettingsSheet(
     onToggleMedia: (Boolean) -> Unit,
     onToggleContacts: (Boolean) -> Unit,
     onToggleClipboard: (Boolean) -> Unit,
+    onToggleAutoOpen: (Boolean) -> Unit,
     onSelectAi: (AiProvider) -> Unit,
     onSelectSearch: (SearchProvider) -> Unit,
     onSelectLayout: (LayoutStyle) -> Unit,
@@ -300,6 +301,12 @@ fun SettingsSheet(
                     label = "Clipboard",
                     selected = settings.clipboardSuggestionsEnabled,
                     onClick = { onToggleClipboard(!settings.clipboardSuggestionsEnabled) },
+                    modifier = Modifier.weight(1f),
+                )
+                TogglePillChip(
+                    label = "Auto-open",
+                    selected = settings.autoOpenSingleApp,
+                    onClick = { onToggleAutoOpen(!settings.autoOpenSingleApp) },
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +74,16 @@ class SpotlightActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.uiState.collectAsState()
+
+            LaunchedEffect(Unit) {
+                viewModel.autoLaunchEvents.collect { app ->
+                    if (isOverlayVisible) {
+                        ShortcutLauncher.launchApp(this@SpotlightActivity, app)
+                        viewModel.resetForNewLaunch()
+                        finishOverlay()
+                    }
+                }
+            }
 
             val mediaPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -285,6 +296,7 @@ class SpotlightActivity : ComponentActivity() {
                 onToggleMediaEnabled = viewModel::setMediaEnabled,
                 onToggleContactsEnabled = viewModel::setContactsEnabled,
                 onToggleClipboardEnabled = viewModel::setClipboardSuggestionsEnabled,
+                onToggleAutoOpenEnabled = viewModel::setAutoOpenSingleApp,
                 onSelectAiProvider = viewModel::setAiProvider,
                 onSelectSearchProvider = viewModel::setSearchProvider,
                 onToggleLensShortcut = viewModel::setShowLensShortcut,

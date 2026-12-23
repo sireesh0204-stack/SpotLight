@@ -3,6 +3,7 @@ package com.portfolio.spotlight.domain
 import com.portfolio.spotlight.model.AppItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -69,5 +70,25 @@ class AppSearchEngineTest {
         )
         val results = AppSearchEngine.searchApps(apps, "cal")
         assertEquals("Calculator Pro Deluxe Edition", results.firstOrNull()?.label)
+    }
+
+    @Test
+    fun singleAutoLaunchReturnsOnlyUniqueStrongMatch() {
+        assertEquals("Spotify", AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "spotif")?.label)
+        assertEquals("Uber", AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "uber")?.label)
+        assertEquals("TripIt", AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "ipi")?.label)
+    }
+
+    @Test
+    fun singleAutoLaunchRejectsAmbiguousShortTrailingSpaceAndWeakFuzzy() {
+        // Matches both Spotify and SpotLight (including fuzzy subsequence on "spoti")
+        assertNull(AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "spot"))
+        assertNull(AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "spoti"))
+        // Too short (1 char)
+        assertNull(AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "u"))
+        // Trailing space implies multi-word / AI query
+        assertNull(AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "uber "))
+        // Weak fuzzy subsequence match ("trp" -> TripIt score < 50)
+        assertNull(AppSearchEngine.singleAutoLaunchCandidate(sampleApps, "trp"))
     }
 }

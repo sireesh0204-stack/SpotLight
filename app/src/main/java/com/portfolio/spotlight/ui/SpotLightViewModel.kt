@@ -26,8 +26,11 @@ import com.portfolio.spotlight.model.SmartAnswer
 import com.portfolio.spotlight.model.SpotLightSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,7 +76,11 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     private var refreshJob: Job? = null
     private var lazySearchJob: Job? = null
     private var contactSearchJob: Job? = null
+    private var autoLaunchJob: Job? = null
     private var toastJob: Job? = null
+
+    private val _autoLaunchEvents = MutableSharedFlow<AppItem>(extraBufferCapacity = 1)
+    val autoLaunchEvents: SharedFlow<AppItem> = _autoLaunchEvents.asSharedFlow()
 
     private var fxRates: Map<String, Double>
     private var fxLive: Boolean
@@ -193,6 +200,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     fun resetForNewLaunch() {
         lazySearchJob?.cancel()
         contactSearchJob?.cancel()
+        autoLaunchJob?.cancel()
         _uiState.update {
             it.copy(
                 query = "",
@@ -213,8 +221,11 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun onQueryChange(newQuery: String) {
+        val previousQuery = _uiState.value.query
+        val isTypingForward = newQuery.length >= previousQuery.length
         lazySearchJob?.cancel()
         contactSearchJob?.cancel()
+        autoLaunchJob?.cancel()
         _uiState.update { current ->
             val matched = AppSearchEngine.searchApps(current.allApps, newQuery, limit = 8)
             val swapped = if (newQuery.isBlank()) false else current.currencySwapped
@@ -244,6 +255,35 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             _uiState.update { it.copy(matchedContacts = emptyList()) }
         }
+
+        if (isTypingForward &&
+            current.settings.autoOpenSingleApp &&
+            current.activeScope == SearchScope.APPS &&
+            !current.showSettings &&
+            !current.showHomeAppPicker &&
+            current.smartAnswer == null &&
+            !newQuery.endsWith(' ')
+        ) {
+            val candidate = AppSearchEngine.singleAutoLaunchCandidate(current.allApps, newQuery)
+            if (candidate != null) {
+                autoLaunchJob = viewModelScope.launch {
+                    delay(220L)
+                    val latest = _uiState.value
+                    if (latest.query == newQuery &&
+                        latest.settings.autoOpenSingleApp &&
+                        latest.activeScope == SearchScope.APPS &&
+                        !latest.showSettings &&
+                        !latest.showHomeAppPicker &&
+                        latest.smartAnswer == null &&
+                        latest.matchedContacts.isEmpty() &&
+                        latest.matchedApps.size == 1 &&
+                        latest.matchedApps.first().stableKey == candidate.stableKey
+                    ) {
+                        _autoLaunchEvents.tryEmit(candidate)
+                    }
+                }
+            }
+        }
     }
 
     fun selectScope(scope: SearchScope) {
@@ -252,6 +292,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         if (scope == SearchScope.MEDIA && !current.settings.mediaEnabled) return
 
         lazySearchJob?.cancel()
+        autoLaunchJob?.cancel()
         if (scope == SearchScope.APPS) {
             _uiState.update { it.copy(activeScope = SearchScope.APPS, isLoadingLazyScope = false) }
             return
@@ -288,6 +329,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setShowSettings(show: Boolean) {
+        if (show) autoLaunchJob?.cancel()
         _uiState.update {
             it.copy(
                 showSettings = show,
@@ -384,6 +426,10 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         if (!enabled) {
             _uiState.update { it.copy(clipboardSuggestion = null) }
         }
+    }
+    fun setAutoOpenSingleApp(enabled: Boolean) {
+        settingsRepo.update { it.copy(autoOpenSingleApp = enabled) }
+        if (!enabled) autoLaunchJob?.cancel()
     }
     fun setAiProvider(provider: AiProvider) = settingsRepo.update { it.copy(aiProvider = provider) }
     fun setSearchProvider(provider: SearchProvider) = settingsRepo.update { it.copy(searchProvider = provider) }

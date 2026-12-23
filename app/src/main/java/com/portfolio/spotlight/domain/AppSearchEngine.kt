@@ -14,8 +14,7 @@ object AppSearchEngine {
 
         return apps
             .mapNotNull { app ->
-                val score = matchScore(app.label.lowercase(), trimmed)
-                    ?: matchScore(app.packageName.substringAfterLast('.').lowercase(), trimmed)?.minus(15)
+                val score = bestMatchScore(app, trimmed)
                 if (score != null) app to score else null
             }
             .sortedWith(
@@ -26,6 +25,31 @@ object AppSearchEngine {
             .take(limit)
             .map { it.first }
     }
+
+    fun singleAutoLaunchCandidate(
+        apps: List<AppItem>,
+        query: String,
+    ): AppItem? {
+        if (query.endsWith(' ')) return null
+        val trimmed = query.trim().lowercase()
+        if (trimmed.length < 2) return null
+
+        val matches = apps.mapNotNull { app ->
+            val score = bestMatchScore(app, trimmed)
+            if (score != null) app to score else null
+        }
+        return if (matches.size == 1 && matches[0].second >= AUTO_LAUNCH_MIN_SCORE) {
+            matches[0].first
+        } else {
+            null
+        }
+    }
+
+    private fun bestMatchScore(app: AppItem, normalizedQuery: String): Int? =
+        matchScore(app.label.lowercase(), normalizedQuery)
+            ?: matchScore(app.packageName.substringAfterLast('.').lowercase(), normalizedQuery)?.minus(15)
+
+    private const val AUTO_LAUNCH_MIN_SCORE = 50
 
     fun offHomeFrequentApps(
         apps: List<AppItem>,
