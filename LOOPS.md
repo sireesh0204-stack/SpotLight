@@ -10,3 +10,4 @@
 | `cc59c64` | Keep overlay warm at 120Hz, cache apps & AGSL brushes, add GPU enter/exit spring, strip HyperOS launch transition (`19/19` tests) | `gate: pass` \| `review: not required` |
 | `8e3cdee` | Remove Accessibility home-gesture service and Settings toggle for clean dock launch (`19/19` tests) | `gate: pass` \| `review: not required` |
 | `4e4b5ee` | Auto-open single strong app match with 220ms debounce and Auto-open Settings toggle (`21/21` tests) | `gate: pass` \| `review: not required` |
+| `0922024` | Enable R8 release minification, resource shrinking, and local keystore signing (`21/21` tests, signed release APK) | `gate: pass` \| `review: not required` |
