@@ -12,10 +12,14 @@ Thumbs.db
 *.log
 
 # Local-only material
+.local/
 backup/
 shots/
 *.apk
 *.idsig
+*.jks
+*.keystore
+keystore.properties
 local.properties
 .idea/
 *.iml
