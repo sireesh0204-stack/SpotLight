@@ -31,8 +31,6 @@ class SettingsRepository(context: Context) {
         searchProvider = SearchProvider.fromId(prefs.getString(KEY_SEARCH_PROVIDER, SearchProvider.GOOGLE.id)),
         showLensShortcut = prefs.getBoolean(KEY_SHOW_LENS, true),
         showSongShortcut = prefs.getBoolean(KEY_SHOW_SONG, true),
-        showOffHomeFrequent = prefs.getBoolean(KEY_SHOW_OFF_HOME, true),
-        homeScreenPackages = prefs.getStringSet(KEY_HOME_PACKAGES, emptySet())?.toSet() ?: emptySet(),
     )
 
     fun update(transform: (SpotLightSettings) -> SpotLightSettings) {
@@ -50,8 +48,6 @@ class SettingsRepository(context: Context) {
             .putString(KEY_SEARCH_PROVIDER, next.searchProvider.id)
             .putBoolean(KEY_SHOW_LENS, next.showLensShortcut)
             .putBoolean(KEY_SHOW_SONG, next.showSongShortcut)
-            .putBoolean(KEY_SHOW_OFF_HOME, next.showOffHomeFrequent)
-            .putStringSet(KEY_HOME_PACKAGES, next.homeScreenPackages)
             .apply()
     }
 
@@ -68,7 +64,5 @@ class SettingsRepository(context: Context) {
         private const val KEY_SEARCH_PROVIDER = "search_provider"
         private const val KEY_SHOW_LENS = "show_lens"
         private const val KEY_SHOW_SONG = "show_song"
-        private const val KEY_SHOW_OFF_HOME = "show_off_home"
-        private const val KEY_HOME_PACKAGES = "home_packages"
     }
 }

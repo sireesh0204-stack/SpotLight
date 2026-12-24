@@ -2,7 +2,6 @@ package com.portfolio.spotlight.domain
 
 import com.portfolio.spotlight.model.AppItem
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,25 +35,6 @@ class AppSearchEngineTest {
     fun isCaseInsensitive() {
         val results = AppSearchEngine.searchApps(sampleApps, "MAPS")
         assertEquals("Maps", results.firstOrNull()?.label)
-    }
-
-    @Test
-    fun offHomeFrequentExcludesHomeAndSelfPackagesAndSortsByUsage() {
-        val homePkgs = setOf(
-            "com.google.android.apps.photos",
-            "com.ubercab",
-        )
-        val offHome = AppSearchEngine.offHomeFrequentApps(
-            apps = sampleApps,
-            homePackages = homePkgs,
-            selfPackage = "com.portfolio.spotlight",
-            limit = 4,
-        )
-        assertEquals(4, offHome.size)
-        assertEquals("Spotify", offHome[0].label)
-        assertEquals("Maps", offHome[1].label)
-        assertFalse(offHome.any { it.packageName in homePkgs })
-        assertFalse(offHome.any { it.packageName == "com.portfolio.spotlight" })
     }
 
     @Test

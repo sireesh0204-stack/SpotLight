@@ -1,6 +1,5 @@
 package com.portfolio.spotlight.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,11 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.portfolio.spotlight.model.AiProvider
-import com.portfolio.spotlight.model.AppItem
 import com.portfolio.spotlight.model.GlassFinish
 import com.portfolio.spotlight.model.LayoutStyle
 import com.portfolio.spotlight.model.SearchProvider
@@ -58,7 +53,6 @@ import com.portfolio.spotlight.ui.theme.SpotLightTypography
 @Composable
 fun SettingsSheet(
     settings: SpotLightSettings,
-    hasUsageAccess: Boolean,
     hasAllFilesAccess: Boolean,
     hasContactsPermission: Boolean,
     onClose: () -> Unit,
@@ -72,12 +66,9 @@ fun SettingsSheet(
     onSelectLayout: (LayoutStyle) -> Unit,
     onToggleLens: (Boolean) -> Unit,
     onToggleSong: (Boolean) -> Unit,
-    onToggleOffHome: (Boolean) -> Unit,
     onSelectFinish: (GlassFinish) -> Unit,
-    onOpenHomePicker: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
     onRequestContactsPermission: () -> Unit,
-    onOpenUsageAccess: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -259,7 +250,7 @@ fun SettingsSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // 5. Quick Action Keys & Off-Home setup
+            // 5. Quick Action Keys
             SectionLabel("Quick Action Keys")
             Spacer(Modifier.height(8.dp))
             Row(
@@ -276,12 +267,6 @@ fun SettingsSheet(
                     label = "Song",
                     selected = settings.showSongShortcut,
                     onClick = { onToggleSong(!settings.showSongShortcut) },
-                    modifier = Modifier.weight(1f),
-                )
-                TogglePillChip(
-                    label = "Off-Home",
-                    selected = settings.showOffHomeFrequent,
-                    onClick = { onToggleOffHome(!settings.showOffHomeFrequent) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -312,41 +297,22 @@ fun SettingsSheet(
             }
 
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            LiquidGlassPill(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tactilePress(onClick = onOpenAssistantSettings),
             ) {
-                LiquidGlassPill(
-                    modifier = Modifier
-                        .weight(1f)
-                        .tactilePress(onClick = onOpenAssistantSettings),
-                ) {
-                    Text(
-                        text = "Default assistant",
-                        style = SpotLightTypography.metaMono,
-                        color = skin.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    )
-                }
-                LiquidGlassPill(
-                    modifier = Modifier
-                        .weight(1f)
-                        .tactilePress(onClick = onOpenHomePicker),
-                ) {
-                    Text(
-                        text = "Exclude home (${settings.homeScreenPackages.size})",
-                        style = SpotLightTypography.metaMono,
-                        color = skin.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    )
-                }
+                Text(
+                    text = "Default assistant",
+                    style = SpotLightTypography.metaMono,
+                    color = skin.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                )
             }
 
-            if (!hasContactsPermission || !hasUsageAccess || !hasAllFilesAccess) {
+            if (!hasContactsPermission || !hasAllFilesAccess) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -360,22 +326,6 @@ fun SettingsSheet(
                         ) {
                             Text(
                                 text = "Contacts access",
-                                style = SpotLightTypography.metaMono,
-                                color = skin.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                            )
-                        }
-                    }
-                    if (!hasUsageAccess) {
-                        LiquidGlassPill(
-                            modifier = Modifier
-                                .weight(1f)
-                                .tactilePress(onClick = onOpenUsageAccess),
-                        ) {
-                            Text(
-                                text = "Usage access",
                                 style = SpotLightTypography.metaMono,
                                 color = skin.textSecondary,
                                 maxLines = 1,
@@ -675,96 +625,6 @@ private fun SkinSwatchPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-fun HomeAppsExcludePicker(
-    allApps: List<AppItem>,
-    excludedPackages: Set<String>,
-    onTogglePackage: (String) -> Unit,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val skin = LocalSpotLightSkin.current
-    LiquidGlassContainer(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(max = 520.dp),
-        shape = RoundedCornerShape(28.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(SpotLightSpacing.gutter),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text("Home Screen Apps", style = SpotLightTypography.sheetTitle, color = skin.textPrimary)
-                    Text("Checked apps stay hidden from Off-Home", style = SpotLightTypography.metaMono, color = skin.textSecondary)
-                }
-                LiquidGlassPill(
-                    active = true,
-                    modifier = Modifier.tactilePress(onClick = onDone),
-                ) {
-                    Text(
-                        text = "Done",
-                        style = SpotLightTypography.buttonLabel,
-                        color = skin.activePillInk,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(allApps, key = { it.stableKey }) { app ->
-                    val checked = app.packageName in excludedPackages
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(SpotLightRadii.chip))
-                            .background(if (checked) skin.keyFill else Color.Transparent)
-                            .tactilePress { onTogglePackage(app.packageName) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (app.icon != null) {
-                            Image(
-                                bitmap = app.icon,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(9.dp)),
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = app.label,
-                            style = SpotLightTypography.bodyTitle,
-                            color = skin.textPrimary,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (checked) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "Excluded",
-                                tint = skin.textPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

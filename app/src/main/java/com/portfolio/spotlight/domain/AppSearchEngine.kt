@@ -72,24 +72,6 @@ object AppSearchEngine {
         return AppSearchResult(matches = matches, autoLaunchCandidate = autoCandidate)
     }
 
-    fun offHomeFrequentApps(
-        apps: List<AppItem>,
-        homePackages: Set<String>,
-        selfPackage: String,
-        limit: Int = 8,
-    ): List<AppItem> {
-        return apps
-            .asSequence()
-            .filter { it.packageName != selfPackage }
-            .filter { it.packageName !in homePackages }
-            .sortedWith(
-                compareByDescending<AppItem> { it.usageScore }
-                    .thenBy { it.searchLabel }
-            )
-            .take(limit)
-            .toList()
-    }
-
     private fun bestMatchScore(app: AppItem, normalizedQuery: String): Int? =
         matchScoreIndexed(app.searchLabel, app.searchWords, normalizedQuery)
             ?: matchScore(app.searchPackageSuffix, normalizedQuery)?.minus(15)

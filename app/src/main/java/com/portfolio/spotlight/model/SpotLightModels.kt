@@ -138,8 +138,6 @@ data class SpotLightSettings(
     val searchProvider: SearchProvider = SearchProvider.GOOGLE,
     val showLensShortcut: Boolean = true,
     val showSongShortcut: Boolean = true,
-    val showOffHomeFrequent: Boolean = true,
-    val homeScreenPackages: Set<String> = emptySet(),
 )
 
 data class AppItem(

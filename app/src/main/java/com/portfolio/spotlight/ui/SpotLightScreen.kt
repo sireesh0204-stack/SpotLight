@@ -55,9 +55,7 @@ import com.portfolio.spotlight.ui.components.ContactQuickStrip
 import com.portfolio.spotlight.ui.components.FilesResultPanel
 import com.portfolio.spotlight.ui.components.FramelessAppGridPanel
 import com.portfolio.spotlight.ui.components.HeroSearchBar
-import com.portfolio.spotlight.ui.components.HomeAppsExcludePicker
 import com.portfolio.spotlight.ui.components.IslandAiSearchOrbs
-import com.portfolio.spotlight.ui.components.IslandLaunchOrbs
 import com.portfolio.spotlight.ui.components.LaunchShortcutTilesRow
 import com.portfolio.spotlight.ui.components.MediaResultPanel
 import com.portfolio.spotlight.ui.components.ScopeSwitcherRow
@@ -85,7 +83,6 @@ fun SpotLightScreen(
     onSelectScope: (SearchScope) -> Unit,
     onToggleIslandExpanded: () -> Unit,
     onSetShowSettings: (Boolean) -> Unit,
-    onSetShowHomePicker: (Boolean) -> Unit,
     onAppClick: (AppItem) -> Unit,
     onAiClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -125,12 +122,9 @@ fun SpotLightScreen(
     onSelectSearchProvider: (SearchProvider) -> Unit,
     onToggleLensShortcut: (Boolean) -> Unit,
     onToggleSongShortcut: (Boolean) -> Unit,
-    onToggleOffHomeFrequent: (Boolean) -> Unit,
-    onToggleHomeExcluded: (String) -> Unit,
     onRequestMediaPermission: () -> Unit,
     onRequestContactsPermission: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
-    onOpenUsageAccess: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
 ) {
     val skin = SpotLightSkins.forFinish(state.settings.finish)
@@ -177,8 +171,8 @@ fun SpotLightScreen(
         }
     }
 
-    LaunchedEffect(launchGeneration, isOverlayVisible, state.showSettings, state.showHomeAppPicker) {
-        if (isOverlayVisible && !state.showSettings && !state.showHomeAppPicker) {
+    LaunchedEffect(launchGeneration, isOverlayVisible, state.showSettings) {
+        if (isOverlayVisible && !state.showSettings) {
             try {
                 focusRequester.requestFocus()
             } catch (_: Throwable) {
@@ -206,7 +200,6 @@ fun SpotLightScreen(
                     indication = null,
                     onClick = {
                         when {
-                            state.showHomeAppPicker -> onSetShowHomePicker(false)
                             state.showSettings -> onSetShowSettings(false)
                             else -> onDismiss()
                         }
@@ -238,7 +231,7 @@ fun SpotLightScreen(
                 .fillMaxWidth()
                 .graphicsLayer {
                     alpha = progress
-                    val scale = 0.93f + (0.07f * progress)
+                    val scale = 0.97f + (0.03f * progress)
                     scaleX = scale
                     scaleY = scale
                     translationY = (1f - progress) * SpotLightMotion.EnterOffsetDp.dp.toPx()
@@ -250,20 +243,9 @@ fun SpotLightScreen(
                 )
 
             when {
-                state.showHomeAppPicker -> {
-                    HomeAppsExcludePicker(
-                        allApps = state.allApps,
-                        excludedPackages = state.settings.homeScreenPackages,
-                        onTogglePackage = onToggleHomeExcluded,
-                        onDone = { onSetShowHomePicker(false) },
-                        modifier = contentModifier.align(Alignment.BottomCenter),
-                    )
-                }
-
                 state.showSettings -> {
                     SettingsSheet(
                         settings = state.settings,
-                        hasUsageAccess = state.hasUsageAccess,
                         hasAllFilesAccess = state.hasAllFilesAccess,
                         hasContactsPermission = state.hasContactsPermission,
                         onClose = { onSetShowSettings(false) },
@@ -277,12 +259,9 @@ fun SpotLightScreen(
                         onSelectLayout = onSelectLayout,
                         onToggleLens = onToggleLensShortcut,
                         onToggleSong = onToggleSongShortcut,
-                        onToggleOffHome = onToggleOffHomeFrequent,
                         onSelectFinish = onSelectFinish,
-                        onOpenHomePicker = { onSetShowHomePicker(true) },
                         onOpenAssistantSettings = onOpenAssistantSettings,
                         onRequestContactsPermission = onRequestContactsPermission,
-                        onOpenUsageAccess = onOpenUsageAccess,
                         onOpenAllFilesAccess = onOpenAllFilesAccess,
                         modifier = contentModifier.align(Alignment.BottomCenter),
                     )
@@ -451,24 +430,16 @@ fun SpotLightScreen(
                                 }
 
                                 state.query.isBlank() -> {
-                                    if (state.settings.showOffHomeFrequent && state.offHomeApps.isNotEmpty()) {
-                                        CompactIslandAppRibbon(
-                                            apps = state.offHomeApps,
-                                            onAppClick = onAppClick,
-                                            trailingOrbs = {
-                                                IslandLaunchOrbs(
-                                                    showLens = state.settings.showLensShortcut,
-                                                    showSong = state.settings.showSongShortcut,
-                                                    aiLabel = state.settings.aiProvider.label,
-                                                    searchLabel = state.settings.searchProvider.label,
-                                                    onLensClick = onLensClick,
-                                                    onSongClick = onSongClick,
-                                                    onAiClick = onAiClick,
-                                                    onSearchClick = onSearchClick,
-                                                )
-                                            },
-                                        )
-                                    }
+                                    LaunchShortcutTilesRow(
+                                        aiProvider = state.settings.aiProvider,
+                                        searchProvider = state.settings.searchProvider,
+                                        showLens = state.settings.showLensShortcut,
+                                        showSong = state.settings.showSongShortcut,
+                                        onAiClick = onAiClick,
+                                        onSearchClick = onSearchClick,
+                                        onLensClick = onLensClick,
+                                        onSongClick = onSongClick,
+                                    )
                                 }
 
                                 else -> {
@@ -649,16 +620,7 @@ private fun ResultsPanelSection(
     }
 
     when {
-        state.query.isBlank() -> {
-            if (state.settings.showOffHomeFrequent && state.offHomeApps.isNotEmpty()) {
-                FramelessAppGridPanel(
-                    title = "Off-Home Frequent",
-                    badgeText = "Not on home",
-                    apps = state.offHomeApps,
-                    onAppClick = onAppClick,
-                )
-            }
-        }
+        state.query.isBlank() -> Unit
 
         state.activeScope == SearchScope.FILES -> {
             FilesResultPanel(

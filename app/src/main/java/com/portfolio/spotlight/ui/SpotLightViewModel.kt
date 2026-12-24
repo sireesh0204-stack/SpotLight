@@ -42,10 +42,8 @@ data class SpotLightUiState(
     val activeScope: SearchScope = SearchScope.APPS,
     val isIslandExpanded: Boolean = false,
     val showSettings: Boolean = false,
-    val showHomeAppPicker: Boolean = false,
     val settings: SpotLightSettings = SpotLightSettings(),
     val allApps: List<AppItem> = emptyList(),
-    val offHomeApps: List<AppItem> = emptyList(),
     val matchedApps: List<AppItem> = emptyList(),
     val matchedFiles: List<FileItem> = emptyList(),
     val matchedMedia: List<MediaItem> = emptyList(),
@@ -58,7 +56,6 @@ data class SpotLightUiState(
     val currencySwapped: Boolean = false,
     val torchEnabled: Boolean = false,
     val fxRatesLive: Boolean = false,
-    val hasUsageAccess: Boolean = false,
     val hasAllFilesAccess: Boolean = false,
     val hasMediaPermission: Boolean = false,
     val hasContactsPermission: Boolean = false,
@@ -74,7 +71,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     private val quickNoteRepo = QuickNoteRepository(application)
     val fileMediaRepo = FileMediaRepository.getInstance(application)
 
-    private val selfPackage = application.packageName
     private var refreshJob: Job? = null
     private var lazySearchJob: Job? = null
     private var contactSearchJob: Job? = null
@@ -97,25 +93,13 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
         val initialSettings = settingsRepo.settings.value
         val cachedApps = appRepo.getCachedApps()
-        val initialOffHome = if (cachedApps.isNotEmpty()) {
-            AppSearchEngine.offHomeFrequentApps(
-                apps = cachedApps,
-                homePackages = initialSettings.homeScreenPackages,
-                selfPackage = selfPackage,
-                limit = 8,
-            )
-        } else {
-            emptyList()
-        }
 
         _uiState = MutableStateFlow(
             SpotLightUiState(
                 settings = initialSettings,
                 allApps = cachedApps,
-                offHomeApps = initialOffHome,
                 savedNotes = quickNoteRepo.notes.value,
                 fxRatesLive = cachedLive,
-                hasUsageAccess = appRepo.hasUsageAccess(),
                 hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
                 hasMediaPermission = fileMediaRepo.hasMediaPermission(),
                 hasContactsPermission = contactRepo.hasContactsPermission(),
@@ -128,12 +112,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 if (loaded.isEmpty()) return@collect
                 _uiState.update { current ->
                     if (loaded === current.allApps) return@update current
-                    val offHome = AppSearchEngine.offHomeFrequentApps(
-                        apps = loaded,
-                        homePackages = current.settings.homeScreenPackages,
-                        selfPackage = selfPackage,
-                        limit = 8,
-                    )
                     val matched = if (current.query.isBlank()) {
                         emptyList()
                     } else {
@@ -141,7 +119,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     current.copy(
                         allApps = loaded,
-                        offHomeApps = offHome,
                         matchedApps = matched,
                     )
                 }
@@ -156,16 +133,9 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                         SearchScope.MEDIA -> if (next.mediaEnabled) SearchScope.MEDIA else SearchScope.APPS
                         SearchScope.APPS -> SearchScope.APPS
                     }
-                    val offHome = AppSearchEngine.offHomeFrequentApps(
-                        apps = current.allApps,
-                        homePackages = next.homeScreenPackages,
-                        selfPackage = selfPackage,
-                        limit = 8,
-                    )
                     current.copy(
                         settings = next,
                         activeScope = validScope,
-                        offHomeApps = offHome,
                         matchedContacts = if (next.contactsEnabled) current.matchedContacts else emptyList(),
                         clipboardSuggestion = if (next.clipboardSuggestionsEnabled) current.clipboardSuggestion else null,
                     )
@@ -198,9 +168,8 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             val loaded = appRepo.loadApps(forceRefresh = forceReloadApps)
-            val (usageOk, filesOk, mediaOk, contactsOk) = withContext(Dispatchers.Default) {
-                Quadruple(
-                    appRepo.hasUsageAccess(),
+            val (filesOk, mediaOk, contactsOk) = withContext(Dispatchers.Default) {
+                Triple(
                     fileMediaRepo.hasAllFilesAccess(),
                     fileMediaRepo.hasMediaPermission(),
                     contactRepo.hasContactsPermission(),
@@ -212,22 +181,11 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
             _uiState.update { current ->
                 val appsUnchanged = loaded === current.allApps
-                val permsUnchanged = usageOk == current.hasUsageAccess &&
-                    filesOk == current.hasAllFilesAccess &&
+                val permsUnchanged = filesOk == current.hasAllFilesAccess &&
                     mediaOk == current.hasMediaPermission &&
                     contactsOk == current.hasContactsPermission
                 if (appsUnchanged && permsUnchanged) {
                     return@update current
-                }
-                val offHome = if (appsUnchanged) {
-                    current.offHomeApps
-                } else {
-                    AppSearchEngine.offHomeFrequentApps(
-                        apps = loaded,
-                        homePackages = current.settings.homeScreenPackages,
-                        selfPackage = selfPackage,
-                        limit = 8,
-                    )
                 }
                 val matched = if (appsUnchanged) {
                     current.matchedApps
@@ -236,9 +194,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 current.copy(
                     allApps = loaded,
-                    offHomeApps = offHome,
                     matchedApps = matched,
-                    hasUsageAccess = usageOk,
                     hasAllFilesAccess = filesOk,
                     hasMediaPermission = mediaOk,
                     hasContactsPermission = contactsOk,
@@ -246,8 +202,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
     }
-
-    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     fun resetForNewLaunch() {
         lazySearchJob?.cancel()
@@ -259,7 +213,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 activeScope = SearchScope.APPS,
                 isIslandExpanded = false,
                 showSettings = false,
-                showHomeAppPicker = false,
                 matchedApps = emptyList(),
                 matchedFiles = emptyList(),
                 matchedMedia = emptyList(),
@@ -318,7 +271,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             current.settings.autoOpenSingleApp &&
             current.activeScope == SearchScope.APPS &&
             !current.showSettings &&
-            !current.showHomeAppPicker &&
             current.smartAnswer == null &&
             !newQuery.endsWith(' ')
         ) {
@@ -331,7 +283,6 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                         latest.settings.autoOpenSingleApp &&
                         latest.activeScope == SearchScope.APPS &&
                         !latest.showSettings &&
-                        !latest.showHomeAppPicker &&
                         latest.smartAnswer == null &&
                         latest.matchedContacts.isEmpty() &&
                         latest.matchedApps.size == 1 &&
@@ -388,16 +339,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setShowSettings(show: Boolean) {
         if (show) autoLaunchJob?.cancel()
-        _uiState.update {
-            it.copy(
-                showSettings = show,
-                showHomeAppPicker = if (!show) false else it.showHomeAppPicker,
-            )
-        }
-    }
-
-    fun setShowHomeAppPicker(show: Boolean) {
-        _uiState.update { it.copy(showHomeAppPicker = show) }
+        _uiState.update { it.copy(showSettings = show) }
     }
 
     fun setTipSplitDivisor(divisor: Int) {
@@ -493,13 +435,4 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     fun setSearchProvider(provider: SearchProvider) = settingsRepo.update { it.copy(searchProvider = provider) }
     fun setShowLensShortcut(show: Boolean) = settingsRepo.update { it.copy(showLensShortcut = show) }
     fun setShowSongShortcut(show: Boolean) = settingsRepo.update { it.copy(showSongShortcut = show) }
-    fun setShowOffHomeFrequent(show: Boolean) = settingsRepo.update { it.copy(showOffHomeFrequent = show) }
-
-    fun toggleHomeExcludedPackage(packageName: String) {
-        settingsRepo.update { current ->
-            val next = current.homeScreenPackages.toMutableSet()
-            if (!next.add(packageName)) next.remove(packageName)
-            current.copy(homeScreenPackages = next)
-        }
-    }
 }

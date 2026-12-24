@@ -1,7 +1,5 @@
 package com.portfolio.spotlight.data
 
-import android.app.AppOpsManager
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherActivityInfo
@@ -54,17 +52,6 @@ class AppRepository private constructor(private val context: Context) {
         }
     }
 
-    fun hasUsageAccess(): Boolean {
-        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
-            ?: return false
-        val mode = appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(),
-            context.packageName,
-        )
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
-
     suspend fun loadApps(forceRefresh: Boolean = false): List<AppItem> {
         val now = SystemClock.elapsedRealtime()
         val current = cachedApps
@@ -73,7 +60,6 @@ class AppRepository private constructor(private val context: Context) {
         }
 
         return withContext(Dispatchers.Default) {
-            val usageScores = if (hasUsageAccess()) readUsageScores() else emptyMap()
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
 
             // Phase 1: Metadata-first (instant, uses already-cached icons only)
@@ -92,7 +78,6 @@ class AppRepository private constructor(private val context: Context) {
                         packageName = pkg,
                         activityName = act,
                         label = info.label.toString(),
-                        usageScore = usageScores[pkg] ?: 0L,
                         icon = iconCache[key],
                     )
                 }
@@ -108,7 +93,6 @@ class AppRepository private constructor(private val context: Context) {
                         packageName = pkg,
                         activityName = act,
                         label = info.loadLabel(context.packageManager).toString(),
-                        usageScore = usageScores[pkg] ?: 0L,
                         icon = iconCache[key],
                     )
                 }
@@ -186,21 +170,6 @@ class AppRepository private constructor(private val context: Context) {
             if (decodeKey(missingKeys[i])) restDecoded = true
         }
         if (restDecoded) publishUpdated()
-    }
-
-    private fun readUsageScores(): Map<String, Long> {
-        val usageManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: return emptyMap()
-        val end = System.currentTimeMillis()
-        val start = end - (30L * 24L * 60L * 60L * 1000L)
-        return try {
-            usageManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
-                ?.groupBy { it.packageName }
-                ?.mapValues { (_, stats) -> stats.sumOf { it.totalTimeInForeground } }
-                ?: emptyMap()
-        } catch (_: SecurityException) {
-            emptyMap()
-        }
     }
 
     private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {

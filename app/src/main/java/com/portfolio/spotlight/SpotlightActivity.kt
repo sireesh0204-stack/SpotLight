@@ -47,6 +47,13 @@ class SpotlightActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         suppressActivityTransition(isOpen = true)
+        window.setWindowAnimations(R.style.SpotLightNoWindowAnimation)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setTranslucent(true)
+            }
+        } catch (_: Throwable) {
+        }
         requestHighRefreshRate()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         onBackPressedDispatcher.addCallback(
@@ -55,7 +62,6 @@ class SpotlightActivity : ComponentActivity() {
                 override fun handleOnBackPressed() {
                     val current = viewModel.uiState.value
                     when {
-                        current.showHomeAppPicker -> viewModel.setShowHomeAppPicker(false)
                         current.showSettings -> viewModel.setShowSettings(false)
                         else -> dismissOverlayAnimated()
                     }
@@ -158,7 +164,6 @@ class SpotlightActivity : ComponentActivity() {
                 onSelectScope = viewModel::selectScope,
                 onToggleIslandExpanded = viewModel::toggleIslandExpanded,
                 onSetShowSettings = viewModel::setShowSettings,
-                onSetShowHomePicker = viewModel::setShowHomeAppPicker,
                 onAppClick = { app ->
                     ShortcutLauncher.launchApp(this, app)
                     finishOverlay()
@@ -301,8 +306,6 @@ class SpotlightActivity : ComponentActivity() {
                 onSelectSearchProvider = viewModel::setSearchProvider,
                 onToggleLensShortcut = viewModel::setShowLensShortcut,
                 onToggleSongShortcut = viewModel::setShowSongShortcut,
-                onToggleOffHomeFrequent = viewModel::setShowOffHomeFrequent,
-                onToggleHomeExcluded = viewModel::toggleHomeExcludedPackage,
                 onRequestMediaPermission = {
                     val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         arrayOf(
@@ -319,9 +322,6 @@ class SpotlightActivity : ComponentActivity() {
                 },
                 onOpenAssistantSettings = {
                     ShortcutLauncher.openDefaultAssistantSettings(this)
-                },
-                onOpenUsageAccess = {
-                    ShortcutLauncher.openUsageAccessSettings(this)
                 },
                 onOpenAllFilesAccess = {
                     ShortcutLauncher.openAllFilesAccessSettings(this)
@@ -354,6 +354,7 @@ class SpotlightActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        suppressActivityTransition(isOpen = true)
         viewModel.resetForNewLaunch()
         isOverlayVisible = true
         launchGeneration++
@@ -363,6 +364,7 @@ class SpotlightActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (!isOverlayVisible) {
+            suppressActivityTransition(isOpen = true)
             isOverlayVisible = true
             launchGeneration++
         }

@@ -18,11 +18,11 @@ import androidx.compose.ui.semantics.Role
 
 object SpotLightMotion {
     val AquamorphicEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
-    const val EnterDurationMs = 230
-    const val ExitDurationMs = 130
+    const val EnterDurationMs = 150
+    const val ExitDurationMs = 110
     const val EnterStiffness = 900f
     const val EnterDamping = 0.90f
-    const val EnterOffsetDp = 24f
+    const val EnterOffsetDp = 10f
     const val LayoutGlideMs = 340
     const val BackdropBlurRadiusPx = 44
     const val PressedScale = 0.965f

@@ -124,6 +124,44 @@ class SmartAnswerEngineTest {
     }
 
     @Test
+    fun evaluatesCaliforniaUsStatesNationsAndDynamicIanaCities() {
+        val fixedNow = Instant.parse("2026-12-24T13:20:00Z")
+        val ist = ZoneId.of("Asia/Kolkata")
+
+        val californiaQueries = listOf(
+            "california time",
+            "time in california",
+            "what time is it in california?",
+            "california time now",
+        )
+        for (q in californiaQueries) {
+            val ans = SmartAnswerEngine.evaluate(q, now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+            assertNotNull("Expected WorldTimeAnswer for '$q'", ans)
+            assertEquals("America/Los_Angeles", ans!!.zoneId)
+            assertTrue("Expected California in subtitle for '$q': ${ans.subtitle}", ans.subtitle.contains("California"))
+        }
+
+        val nationAndStateExpectations = listOf(
+            "texas time" to "America/Chicago",
+            "hawaii time" to "Pacific/Honolulu",
+            "germany time" to "Europe/Berlin",
+            "france time" to "Europe/Paris",
+            "brazil time" to "America/Sao_Paulo",
+            "pakistan time" to "Asia/Karachi",
+            "new zealand time" to "Pacific/Auckland",
+            "saudi arabia time" to "Asia/Riyadh",
+            "united kingdom time" to "Europe/London",
+            "time in canada" to "America/Toronto",
+            "reykjavik time" to "Atlantic/Reykjavik",
+        )
+        for ((q, expectedZone) in nationAndStateExpectations) {
+            val ans = SmartAnswerEngine.evaluate(q, now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
+            assertNotNull("Expected WorldTimeAnswer for '$q'", ans)
+            assertEquals("Wrong zone for '$q'", expectedZone, ans!!.zoneId)
+        }
+    }
+
+    @Test
     fun evaluatesHardwareTimerAlarmColorAndNote() {
         val torch = SmartAnswerEngine.evaluate("torch", torchEnabled = false) as? SmartAnswer.HardwareActionAnswer
         assertEquals(HardwareActionType.FLASHLIGHT, torch?.actionType)
