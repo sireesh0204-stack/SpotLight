@@ -17,3 +17,4 @@
 | `c7bc610` | v0.1.4: Fix translucent launch animation, expand world time (California/50 US states/120+ nations/IANA), remove usage access & recommendations (`23/23` tests, signed release APK) | `gate: pass` \| `review: not required` |
 | `fa44445` | v0.1.5: NoDisplay trampoline & zero-anim overlay, 1x1 instant widget, iOS-style rubber-band overscroll (`24/24` tests, signed release APK) | `gate: pass` \| `review: not required` |
 | `fdae140` | v0.1.6: True WindowManager overlay service (TYPE_APPLICATION_OVERLAY), 1x1 & 4x1 instant widgets, remove NoDisplay white flash (`24/24` tests, signed release APK) | `gate: pass` \| `review: not required` |
+| `68b56dc` | v0.1.7: Solid opaque dark Aurora backdrop (#090C14) for clean native HyperOS 4 dock launch, remove SYSTEM_ALERT_WINDOW (`24/24` tests, signed release APK) | `gate: pass` \| `review: not required` |
