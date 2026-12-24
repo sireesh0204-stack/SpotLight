@@ -2,7 +2,6 @@ package com.portfolio.spotlight.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,7 +9,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +63,7 @@ import com.portfolio.spotlight.ui.components.SettingsSheet
 import com.portfolio.spotlight.ui.components.SmartAnswerHeroCard
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
 import com.portfolio.spotlight.ui.glass.LocalAuroraTimeProvider
+import com.portfolio.spotlight.ui.glass.solidAuroraBackdrop
 import com.portfolio.spotlight.ui.motion.SpotLightMotion
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightSkins
@@ -76,7 +75,6 @@ import com.portfolio.spotlight.ui.theme.SpotLightTypography
 fun SpotLightScreen(
     state: SpotLightUiState,
     fileMediaRepo: FileMediaRepository,
-    isCrossWindowBlurEnabled: Boolean = true,
     launchGeneration: Int = 0,
     isOverlayVisible: Boolean = true,
     onExitAnimationFinished: () -> Unit = {},
@@ -129,7 +127,6 @@ fun SpotLightScreen(
     onRequestContactsPermission: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
-    onOpenOverlayPermission: () -> Unit = {},
 ) {
     val skin = SpotLightSkins.forFinish(state.settings.finish)
     val focusRequester = remember { FocusRequester() }
@@ -164,13 +161,6 @@ fun SpotLightScreen(
                 ),
             )
         } else {
-            overlayProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = SpotLightMotion.ExitDurationMs,
-                    easing = FastOutSlowInEasing,
-                ),
-            )
             onExitAnimationFinished()
         }
     }
@@ -185,11 +175,6 @@ fun SpotLightScreen(
     }
 
     val progress = overlayProgress.value.coerceIn(0f, 1f)
-    val effectiveScrim = if (isCrossWindowBlurEnabled) {
-        skin.backdropScrim
-    } else {
-        skin.backdropScrim.copy(alpha = if (skin.isLight) 0.78f else 0.72f)
-    }.let { it.copy(alpha = it.alpha * progress) }
 
     CompositionLocalProvider(
         LocalSpotLightSkin provides skin,
@@ -199,7 +184,7 @@ fun SpotLightScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(effectiveScrim)
+                .solidAuroraBackdrop(timeProvider = auroraTimeProvider, skin = skin)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -253,7 +238,6 @@ fun SpotLightScreen(
                         settings = state.settings,
                         hasAllFilesAccess = state.hasAllFilesAccess,
                         hasContactsPermission = state.hasContactsPermission,
-                        hasOverlayPermission = state.hasOverlayPermission,
                         onClose = { onSetShowSettings(false) },
                         onToggleFiles = onToggleFilesEnabled,
                         onToggleMedia = onToggleMediaEnabled,
@@ -269,7 +253,6 @@ fun SpotLightScreen(
                         onOpenAssistantSettings = onOpenAssistantSettings,
                         onRequestContactsPermission = onRequestContactsPermission,
                         onOpenAllFilesAccess = onOpenAllFilesAccess,
-                        onOpenOverlayPermission = onOpenOverlayPermission,
                         modifier = contentModifier.align(Alignment.BottomCenter),
                     )
                 }

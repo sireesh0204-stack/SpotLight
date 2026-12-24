@@ -6,11 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.widget.RemoteViews
 import com.portfolio.spotlight.R
-import com.portfolio.spotlight.service.SpotLightOverlayService
+import com.portfolio.spotlight.SpotlightActivity
 
 /**
- * 4x1 liquid-glass search bar widget opening SpotLight's WindowManager overlay
- * with zero Activity launch animation.
+ * 4x1 liquid-glass search bar widget launching SpotLight's solid dark Aurora Activity.
  */
 class SpotLightSearchBarWidgetProvider : AppWidgetProvider() {
 
@@ -19,10 +18,10 @@ class SpotLightSearchBarWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val pendingIntent = PendingIntent.getService(
+        val pendingIntent = PendingIntent.getActivity(
             context,
             REQUEST_CODE_LAUNCH,
-            SpotLightOverlayService.createToggleIntent(context),
+            SpotlightActivity.createLaunchIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

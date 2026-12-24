@@ -6,11 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.widget.RemoteViews
 import com.portfolio.spotlight.R
-import com.portfolio.spotlight.service.SpotLightOverlayService
+import com.portfolio.spotlight.SpotlightActivity
 
 /**
- * 1x1 home-screen widget trigger opening the true WindowManager overlay directly
- * with zero Activity launch or HyperOS icon-zoom animation.
+ * 1x1 home-screen widget trigger launching SpotLight's solid dark Aurora Activity.
  */
 class SpotLightIconWidgetProvider : AppWidgetProvider() {
 
@@ -19,10 +18,10 @@ class SpotLightIconWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val pendingIntent = PendingIntent.getService(
+        val pendingIntent = PendingIntent.getActivity(
             context,
             REQUEST_CODE_LAUNCH,
-            SpotLightOverlayService.createToggleIntent(context),
+            SpotlightActivity.createLaunchIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

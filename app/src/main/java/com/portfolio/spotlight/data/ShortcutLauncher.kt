@@ -321,21 +321,6 @@ object ShortcutLauncher {
         }
     }
 
-    fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
-
-    fun openOverlayPermissionSettings(context: Context) {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}"),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (!startSafe(context, intent)) {
-            startSafe(
-                context,
-                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-    }
-
     fun openDefaultAssistantSettings(context: Context) {
         val intent = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -59,22 +59,21 @@ half4 main(float2 coord) {
 """
 
 /**
- * Grainy fluid Google-color aurora AGSL shader ported from VoiceFlow's AuroraKeyboardRootLayout
- * with translucent smoked-glass alpha so blurred wallpaper remains visible underneath.
+ * Full-screen opaque dark Aurora AGSL backdrop (API 33+):
+ * calm deep obsidian base (#090C14) with animated Google-color grain aurora
+ * so floating smoked-glass cards read cleanly above it.
  */
-private const val AURORA_GRAIN_AGSL = """
+private const val AURORA_BACKDROP_AGSL = """
 uniform float2 uSize;
 uniform float uTime;
-uniform float uAlpha;
-uniform float3 uBaseColor;
 
-float grainHash(float2 p) {
+float bgGrainHash(float2 p) {
     float3 p3 = fract(float3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
 }
 
-half3 googlePalette(float phase) {
+half3 bgGooglePalette(float phase) {
     float idx = mod(phase, 5.0);
     half3 cBlue = half3(0.145, 0.455, 0.945);
     half3 cGreen = half3(0.085, 0.655, 0.365);
@@ -94,49 +93,45 @@ half4 main(float2 fragCoord) {
     float2 uv = fragCoord / safeSize;
     float aspect = safeSize.x / safeSize.y;
     float2 p = (uv * 2.0 - 1.0) * float2(aspect, 1.0);
-    float2 origin = float2(safeSize.x * 0.50, safeSize.y * 0.86);
+    float2 origin = float2(safeSize.x * 0.50, safeSize.y * 0.78);
     float dist = length((fragCoord - origin) / safeSize);
 
-    float focalLift = 0.78 + 0.32 * exp(-dist * 1.45);
+    float focalLift = 0.72 + 0.36 * exp(-dist * 1.55);
     float t = uTime;
     float2 q = p;
-    q.x += 0.42 * sin(p.y * 2.0 + t * 0.72) + 0.20 * cos(p.x * 1.5 - t * 0.54);
-    q.y += 0.38 * cos(p.x * 1.8 - t * 0.65) + 0.18 * sin(p.y * 2.1 + t * 0.58);
+    q.x += 0.36 * sin(p.y * 1.9 + t * 0.65) + 0.18 * cos(p.x * 1.4 - t * 0.48);
+    q.y += 0.32 * cos(p.x * 1.7 - t * 0.58) + 0.16 * sin(p.y * 2.0 + t * 0.52);
 
-    float cycle = t * 0.32 + dist * 0.55;
-    half3 c1 = googlePalette(cycle);
-    half3 c2 = googlePalette(cycle + 1.35);
-    half3 c3 = googlePalette(cycle + 2.70);
+    float cycle = t * 0.28 + dist * 0.50;
+    half3 c1 = bgGooglePalette(cycle);
+    half3 c2 = bgGooglePalette(cycle + 1.35);
+    half3 c3 = bgGooglePalette(cycle + 2.70);
 
-    float wave = 0.5 + 0.5 * sin(dist * 4.5 - t * 1.6);
+    float wave = 0.5 + 0.5 * sin(dist * 4.2 - t * 1.35);
 
-    float2 p1 = float2(aspect * 0.72 * sin(t * 0.44), 0.70 * cos(t * 0.59));
-    float2 p2 = float2(aspect * 0.76 * cos(t * 0.37 + 2.1), 0.68 * sin(t * 0.51 + 1.2));
-    float2 p3 = float2(aspect * 0.68 * sin(t * 0.31 + 4.0), 0.62 * sin(t * 0.47 + 2.6));
+    float2 p1 = float2(aspect * 0.68 * sin(t * 0.38), 0.65 * cos(t * 0.52));
+    float2 p2 = float2(aspect * 0.74 * cos(t * 0.33 + 2.1), 0.62 * sin(t * 0.46 + 1.2));
+    float2 p3 = float2(aspect * 0.62 * sin(t * 0.29 + 4.0), 0.58 * sin(t * 0.42 + 2.6));
 
-    float b1 = exp(-dot(q - p1, q - p1) * 0.58);
-    float b2 = exp(-dot(q - p2, q - p2) * 0.62);
-    float b3 = exp(-dot(q - p3, q - p3) * 0.72);
+    float b1 = exp(-dot(q - p1, q - p1) * 0.62);
+    float b2 = exp(-dot(q - p2, q - p2) * 0.66);
+    float b3 = exp(-dot(q - p3, q - p3) * 0.74);
 
-    half3 aurora = half3(uBaseColor);
-    aurora = mix(aurora, c1, clamp(b1 * 0.90, 0.0, 1.0));
-    aurora = mix(aurora, c2, clamp(b2 * 0.80, 0.0, 1.0));
-    aurora = mix(aurora, c3, clamp(b3 * 0.62, 0.0, 1.0));
-    aurora += c1 * half(wave * 0.085);
+    half3 baseCol = half3(0.035, 0.047, 0.078); // #090C14
+    half3 aurora = baseCol;
+    aurora = mix(aurora, c1, clamp(b1 * 0.85, 0.0, 1.0));
+    aurora = mix(aurora, c2, clamp(b2 * 0.74, 0.0, 1.0));
+    aurora = mix(aurora, c3, clamp(b3 * 0.56, 0.0, 1.0));
+    aurora += c1 * half(wave * 0.06);
 
-    float energy = clamp(0.46 * focalLift, 0.0, 0.74);
-    half3 col = mix(half3(uBaseColor), aurora, energy);
+    float energy = clamp(0.32 * focalLift, 0.0, 0.56);
+    half3 col = mix(baseCol, aurora, energy);
 
-    // Anti-banded film grain across 100% of the surface
-    float fine = grainHash(floor(fragCoord * 0.85)) - 0.5;
-    col += half3(fine) * half(0.048);
+    // Subtle anti-banded film grain across the entire dark canvas
+    float fine = bgGrainHash(floor(fragCoord * 0.85)) - 0.5;
+    col += half3(fine) * half(0.036);
 
-    // Top edge smoked-glass specular highlight
-    float topSheen = pow(clamp(1.0 - uv.y, 0.0, 1.0), 4.0) * 0.14;
-    col += half3(0.89, 0.91, 0.94) * half(topSheen);
-
-    half a = half(uAlpha);
-    return half4(clamp(col, 0.0, 1.0) * a, a);
+    return half4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
 
@@ -184,15 +179,12 @@ private fun Modifier.agslGlassSheen(tint: Color, strength: Float): Modifier = dr
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun Modifier.agslAuroraGrain(
+private fun Modifier.agslAuroraBackdrop(
     timeProvider: () -> Float,
-    alpha: Float = 0.90f,
 ): Modifier = drawWithCache {
     val shader = try {
-        RuntimeShader(AURORA_GRAIN_AGSL).also {
+        RuntimeShader(AURORA_BACKDROP_AGSL).also {
             it.setFloatUniform("uSize", size.width, size.height)
-            it.setFloatUniform("uAlpha", alpha)
-            it.setFloatUniform("uBaseColor", 0.035f, 0.047f, 0.078f)
         }
     } catch (_: Throwable) {
         null
@@ -202,58 +194,76 @@ private fun Modifier.agslAuroraGrain(
         if (shader != null && brush != null) {
             shader.setFloatUniform("uTime", timeProvider())
             drawRect(brush = brush)
+        } else {
+            drawRect(color = Color(0xFF090C14))
         }
     }
 }
 
-private fun Modifier.fallbackAuroraGrain(
+private fun Modifier.fallbackAuroraBackdrop(
     timeProvider: () -> Float,
 ): Modifier = drawWithCache {
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    val baseColor = android.graphics.Color.argb(232, 9, 12, 20)
+    val baseColor = android.graphics.Color.rgb(9, 12, 20)
     onDrawBehind {
         val w = size.width
         val h = size.height
         val t = timeProvider()
-        val spreadR = max(w, h) * 0.95f
+        val spreadR = max(w, h) * 0.85f
         val nc = drawContext.canvas.nativeCanvas
         nc.drawColor(baseColor)
 
         val blobs = listOf(
             Triple(
-                android.graphics.Color.argb(115, 37, 116, 241),
-                w * 0.5f + sin(t * 0.45f) * w * 0.42f,
-                h * 0.46f + cos(t * 0.60f) * h * 0.36f,
+                android.graphics.Color.argb(82, 37, 116, 241),
+                w * 0.5f + sin(t * 0.38f) * w * 0.38f,
+                h * 0.44f + cos(t * 0.52f) * h * 0.32f,
             ),
             Triple(
-                android.graphics.Color.argb(105, 22, 167, 93),
-                w * 0.5f + cos(t * 0.38f + 1.8f) * w * 0.44f,
-                h * 0.50f + sin(t * 0.52f + 1.1f) * h * 0.36f,
+                android.graphics.Color.argb(72, 22, 167, 93),
+                w * 0.5f + cos(t * 0.33f + 1.8f) * w * 0.40f,
+                h * 0.50f + sin(t * 0.46f + 1.1f) * h * 0.34f,
             ),
             Triple(
-                android.graphics.Color.argb(95, 244, 185, 17),
-                w * 0.5f + sin(t * 0.34f + 3.4f) * w * 0.38f,
-                h * 0.52f + cos(t * 0.46f + 2.5f) * h * 0.34f,
+                android.graphics.Color.argb(60, 244, 185, 17),
+                w * 0.5f + sin(t * 0.29f + 3.4f) * w * 0.34f,
+                h * 0.56f + cos(t * 0.42f + 2.5f) * h * 0.30f,
             ),
             Triple(
-                android.graphics.Color.argb(100, 125, 73, 235),
-                w * 0.5f + cos(t * 0.41f + 4.7f) * w * 0.42f,
-                h * 0.44f + sin(t * 0.50f + 3.9f) * h * 0.34f,
+                android.graphics.Color.argb(74, 125, 73, 235),
+                w * 0.5f + cos(t * 0.35f + 4.7f) * w * 0.38f,
+                h * 0.40f + sin(t * 0.48f + 3.9f) * h * 0.32f,
             ),
         )
         for ((color, cx, cy) in blobs) {
             paint.shader = android.graphics.RadialGradient(
                 cx,
                 cy,
-                spreadR * 0.72f,
+                spreadR * 0.68f,
                 intArrayOf(color, color and 0x00FFFFFF),
                 floatArrayOf(0f, 1f),
                 Shader.TileMode.CLAMP,
             )
-            nc.drawCircle(cx, cy, spreadR * 0.72f, paint)
+            nc.drawCircle(cx, cy, spreadR * 0.68f, paint)
         }
         nc.drawRect(0f, 0f, w, h, fallbackGrainPaint)
     }
+}
+
+fun Modifier.solidAuroraBackdrop(
+    timeProvider: () -> Float,
+    skin: SpotLightSkinPalette,
+): Modifier {
+    if (skin.hasAuroraShader) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            this.agslAuroraBackdrop(timeProvider)
+        } else {
+            this.fallbackAuroraBackdrop(timeProvider)
+        }
+    }
+    val top = skin.glassStart.copy(alpha = 1f)
+    val bottom = skin.glassEnd.copy(alpha = 1f)
+    return this.background(Brush.verticalGradient(listOf(top, bottom)))
 }
 
 @Composable
@@ -279,19 +289,34 @@ fun LiquidGlassContainer(
     }
 
     if (skin.hasAuroraShader) {
-        val timeProvider = LocalAuroraTimeProvider.current
-        val auroraModifier = remember(timeProvider) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Modifier.agslAuroraGrain(timeProvider = timeProvider)
-            } else {
-                Modifier.fallbackAuroraGrain(timeProvider = timeProvider)
+        val smokedFill = remember {
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xB80B0F1A),
+                    Color(0xD6080B13),
+                )
+            )
+        }
+        val sheenModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            remember(skin.shaderTint) {
+                Modifier.agslGlassSheen(tint = skin.shaderTint, strength = 0.24f)
+            }
+        } else {
+            remember(skin.innerSheen) {
+                Modifier.background(
+                    Brush.verticalGradient(
+                        0f to skin.innerSheen.copy(alpha = 0.22f),
+                        0.28f to Color.Transparent,
+                    )
+                )
             }
         }
 
         Box(
             modifier = modifier
                 .clip(shape)
-                .then(auroraModifier)
+                .background(smokedFill)
+                .then(sheenModifier)
                 .border(width = borderWidth, brush = rimBrush, shape = shape),
             contentAlignment = contentAlignment,
             content = content,
