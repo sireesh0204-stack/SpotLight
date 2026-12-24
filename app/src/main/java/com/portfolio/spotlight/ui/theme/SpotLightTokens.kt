@@ -32,34 +32,9 @@ data class SpotLightSkinPalette(
     val swatchCore: Color,
     val shaderTint: Color,
     val hasAuroraShader: Boolean = false,
-    val hasEspresso3D: Boolean = false,
 )
 
 object SpotLightSkins {
-    // Canonical Warm Espresso Dot-Grid + Blender 5.3 Cycles 3D hardware skin (matches launcher icon 45fab27)
-    val Espresso = SpotLightSkinPalette(
-        finish = GlassFinish.ESPRESSO,
-        isLight = false,
-        backdropScrim = Color(0x6612100E),
-        glassStart = Color(0xEB2C2824),
-        glassEnd = Color(0xF512110F),
-        keyFill = Color(0x2EF2E8D8),
-        rimTopLeft = Color(0xE6FFFBF2),
-        rimBottomRight = Color(0x407A7368),
-        innerSheen = Color(0x47FFF5E4),
-        divider = Color(0x30F2E8D8),
-        activePillStart = Color(0xFFFFFBF2),
-        activePillEnd = Color(0xFFAEA699),
-        activePillInk = Color(0xFF141210),
-        textPrimary = Color(0xFFFFFBF4),
-        textSecondary = Color(0xFFD6CEC2),
-        textMuted = Color(0xFF9C9386),
-        swatchHighlight = Color(0xFFE0D9CD),
-        swatchCore = Color(0xFF2B2723),
-        shaderTint = Color(0xFFFFF5E4),
-        hasEspresso3D = true,
-    )
-
     // Inspired by VoiceFlow's Prismatic Smoked Graphite + animated grainy Google-color aurora
     val Aurora = SpotLightSkinPalette(
         finish = GlassFinish.AURORA,
@@ -217,7 +192,6 @@ object SpotLightSkins {
     )
 
     fun forFinish(finish: GlassFinish): SpotLightSkinPalette = when (finish) {
-        GlassFinish.ESPRESSO -> Espresso
         GlassFinish.AURORA -> Aurora
         GlassFinish.TITANIUM -> Titanium
         GlassFinish.GRAPHITE -> Graphite
@@ -321,4 +295,4 @@ object SpotLightTypography {
     )
 }
 
-val LocalSpotLightSkin = staticCompositionLocalOf { SpotLightSkins.Espresso }
+val LocalSpotLightSkin = staticCompositionLocalOf { SpotLightSkins.Aurora }

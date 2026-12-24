@@ -6,7 +6,6 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -19,18 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.portfolio.spotlight.R
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightRadii
 import com.portfolio.spotlight.ui.theme.SpotLightSkinPalette
@@ -43,40 +38,6 @@ import kotlin.math.sin
  * so Aurora grain animates at 120Hz with zero Compose recompositions.
  */
 val LocalAuroraTimeProvider = staticCompositionLocalOf<() -> Float> { { 0f } }
-
-/**
- * Static zero-drain AGSL 3D specular bevel shader layered over the Blender Cycles
- * espresso_panel_surface texture (API 33+).
- */
-private const val ESPRESSO_3D_PANEL_AGSL = """
-uniform float2 uSize;
-
-float espGrain(float2 p) {
-    float3 p3 = fract(float3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
-
-half4 main(float2 coord) {
-    float2 safeSize = max(uSize, float2(1.0));
-    float2 uv = coord / safeSize;
-
-    // Directional brushed-titanium upper-left studio spotlight sheen
-    float spot = pow(clamp(1.0 - length((uv - float2(0.16, 0.08)) * float2(0.85, 1.45)), 0.0, 1.0), 2.3);
-    // Crisp inner top chamfer specular lip
-    float topLip = pow(clamp(1.0 - uv.y * 14.0, 0.0, 1.0), 2.2) * (0.45 + 0.55 * (1.0 - uv.x));
-    // Soft bottom undercut shadow for machined depth
-    float bottomShade = pow(clamp((uv.y - 0.72) / 0.28, 0.0, 1.0), 2.0) * 0.22;
-
-    half3 warmGlow = half3(1.0, 0.961, 0.894); // #FFF5E4
-    float lightAlpha = clamp(spot * 0.11 + topLip * 0.14, 0.0, 0.22);
-    float fine = (espGrain(floor(coord * 0.9)) - 0.5) * 0.018;
-
-    half3 col = warmGlow * half(lightAlpha) + half3(fine) - half3(bottomShade * 0.25);
-    half outAlpha = half(clamp(lightAlpha + bottomShade * 0.55 + abs(fine), 0.0, 0.28));
-    return half4(clamp(col, -0.1, 1.0), outAlpha);
-}
-"""
 
 /**
  * Lightweight AGSL sheen shader creating directional liquid-glass lens highlight
@@ -193,22 +154,6 @@ private val fallbackGrainPaint by lazy {
     android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         shader = BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         alpha = 20
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun Modifier.agslEspresso3DSheen(): Modifier = drawWithCache {
-    val brush = try {
-        val shader = RuntimeShader(ESPRESSO_3D_PANEL_AGSL)
-        shader.setFloatUniform("uSize", size.width, size.height)
-        ShaderBrush(shader)
-    } catch (_: Throwable) {
-        null
-    }
-    onDrawBehind {
-        if (brush != null) {
-            drawRect(brush = brush)
-        }
     }
 }
 
@@ -333,58 +278,6 @@ fun LiquidGlassContainer(
         )
     }
 
-    if (skin.hasEspresso3D) {
-        val espressoRimBrush = remember {
-            Brush.linearGradient(
-                colors = listOf(
-                    Color(0xE6FFFBF2),
-                    Color(0xA6E0D9CD),
-                    Color(0x66AEA699),
-                    Color(0x337A7368),
-                ),
-                start = Offset.Zero,
-                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-            )
-        }
-        val sheenOverlay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            remember { Modifier.agslEspresso3DSheen() }
-        } else {
-            remember {
-                Modifier.background(
-                    Brush.verticalGradient(
-                        0f to Color(0x28FFF5E4),
-                        0.26f to Color.Transparent,
-                        0.76f to Color.Transparent,
-                        1f to Color(0x2E000000),
-                    )
-                )
-            }
-        }
-        Box(
-            modifier = modifier
-                .shadow(
-                    elevation = 14.dp,
-                    shape = shape,
-                    ambientColor = Color(0xCC050403),
-                    spotColor = Color(0xF2000000),
-                )
-                .clip(shape)
-                .border(width = 1.25.dp, brush = espressoRimBrush, shape = shape),
-            contentAlignment = contentAlignment,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.espresso_panel_surface),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alpha = 0.94f,
-                modifier = Modifier.matchParentSize(),
-            )
-            Box(modifier = Modifier.matchParentSize().then(sheenOverlay))
-            content()
-        }
-        return
-    }
-
     if (skin.hasAuroraShader) {
         val timeProvider = LocalAuroraTimeProvider.current
         val auroraModifier = remember(timeProvider) {
@@ -445,60 +338,21 @@ fun LiquidGlassPill(
 ) {
     val shape = RoundedCornerShape(SpotLightRadii.pill)
     if (active) {
-        if (skin.hasEspresso3D) {
-            val tiActiveBrush = remember {
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFFFFFBF2),
-                        Color(0xFFE0D9CD),
-                        Color(0xFFAEA699),
-                        Color(0xFF8A8276),
-                    ),
-                    start = Offset.Zero,
-                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-                )
-            }
-            val tiRimBrush = remember {
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xE6FFFFFF),
-                        Color(0x407A7368),
-                    ),
-                    start = Offset.Zero,
-                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-                )
-            }
-            Box(
-                modifier = modifier
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = shape,
-                        ambientColor = Color(0xB3000000),
-                        spotColor = Color(0xE0000000),
-                    )
-                    .clip(shape)
-                    .background(tiActiveBrush)
-                    .border(width = 1.dp, brush = tiRimBrush, shape = shape),
-                contentAlignment = Alignment.Center,
-                content = content,
-            )
-        } else {
-            val activeBrush = remember(skin.activePillStart, skin.activePillEnd) {
-                Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))
-            }
-            Box(
-                modifier = modifier
-                    .clip(shape)
-                    .background(activeBrush)
-                    .border(
-                        width = 1.dp,
-                        color = if (skin.isLight) Color(0x33FFFFFF) else Color(0xB3FFFFFF),
-                        shape = shape,
-                    ),
-                contentAlignment = Alignment.Center,
-                content = content,
-            )
+        val activeBrush = remember(skin.activePillStart, skin.activePillEnd) {
+            Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))
         }
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(activeBrush)
+                .border(
+                    width = 1.dp,
+                    color = if (skin.isLight) Color(0x33FFFFFF) else Color(0xB3FFFFFF),
+                    shape = shape,
+                ),
+            contentAlignment = Alignment.Center,
+            content = content,
+        )
     } else {
         LiquidGlassContainer(
             modifier = modifier,

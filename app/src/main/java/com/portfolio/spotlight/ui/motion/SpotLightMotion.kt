@@ -49,20 +49,9 @@ fun Modifier.tactilePress(
         },
         label = "tactileScale",
     )
-    val tiltX by animateFloatAsState(
-        targetValue = if (pressed && enabled) 4f else 0f,
-        animationSpec = if (pressed) {
-            spring(dampingRatio = 0.45f, stiffness = 900f)
-        } else {
-            spring(dampingRatio = 1.0f, stiffness = 420f)
-        },
-        label = "tactileTiltX",
-    )
 
     this
         .graphicsLayer {
-            cameraDistance = 12f * density
-            rotationX = tiltX
             scaleX = scale
             scaleY = scale
         }

@@ -21,12 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.portfolio.spotlight.R
 import com.portfolio.spotlight.model.AppItem
 import com.portfolio.spotlight.ui.glass.LiquidGlassContainer
 import com.portfolio.spotlight.ui.motion.tactilePress
@@ -133,39 +129,20 @@ fun FramelessAppTile(
             .padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconShape = RoundedCornerShape(SpotLightRadii.icon)
-        val iconFrameModifier = if (skin.hasEspresso3D) {
-            Modifier
-                .size(iconSize)
-                .shadow(
-                    elevation = 6.dp,
-                    shape = iconShape,
-                    ambientColor = Color(0xB3000000),
-                    spotColor = Color(0xCC000000),
-                )
-                .clip(iconShape)
-                .border(
-                    width = 0.5.dp,
-                    brush = Brush.linearGradient(
-                        listOf(Color(0x4DFFFBF2), Color(0x14000000)),
-                    ),
-                    shape = iconShape,
-                )
-        } else {
-            Modifier
-                .size(iconSize)
-                .clip(iconShape)
-        }
         if (app.icon != null) {
             Image(
                 bitmap = app.icon,
                 contentDescription = app.label,
                 contentScale = ContentScale.Crop,
-                modifier = iconFrameModifier,
+                modifier = Modifier
+                    .size(iconSize)
+                    .clip(RoundedCornerShape(SpotLightRadii.icon)),
             )
         } else {
             Box(
-                modifier = iconFrameModifier
+                modifier = Modifier
+                    .size(iconSize)
+                    .clip(RoundedCornerShape(SpotLightRadii.icon))
                     .background(
                         Brush.verticalGradient(listOf(skin.swatchHighlight, skin.swatchCore))
                     ),
@@ -267,51 +244,6 @@ fun ActionOrbButton(
     content: @Composable () -> Unit,
 ) {
     val skin = LocalSpotLightSkin.current
-    if (skin.hasEspresso3D) {
-        val rimBrush = remember(highlighted) {
-            if (highlighted) {
-                Brush.linearGradient(
-                    colors = listOf(Color(0xD9FFFBF2), Color(0x407A7368)),
-                    start = Offset.Zero,
-                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-                )
-            } else {
-                Brush.linearGradient(
-                    colors = listOf(Color(0x66FFFBF2), Color(0x267A7368)),
-                    start = Offset.Zero,
-                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-                )
-            }
-        }
-        Box(
-            modifier = modifierSafeSemantics(
-                Modifier
-                    .size(size)
-                    .shadow(
-                        elevation = if (highlighted) 8.dp else 5.dp,
-                        shape = CircleShape,
-                        ambientColor = Color(0xCC050403),
-                        spotColor = Color(0xF0000000),
-                    )
-                    .clip(CircleShape)
-                    .border(width = 0.75.dp, brush = rimBrush, shape = CircleShape)
-                    .tactilePress(role = Role.Button, onClick = onClick),
-                contentDescription = contentDescription,
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(
-                    if (highlighted) R.drawable.espresso_orb_active else R.drawable.espresso_orb_idle
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
-            content()
-        }
-        return
-    }
     val bgBrush = remember(highlighted, skin) {
         if (highlighted) {
             Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))

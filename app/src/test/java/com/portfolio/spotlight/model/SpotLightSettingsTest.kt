@@ -6,15 +6,16 @@ import org.junit.Test
 class SpotLightSettingsTest {
 
     @Test
-    fun espresso3DIsDefaultFinish() {
-        assertEquals(GlassFinish.ESPRESSO, GlassFinish.fromId(null))
-        assertEquals(GlassFinish.ESPRESSO, GlassFinish.fromId("unknown_finish"))
-        assertEquals(GlassFinish.ESPRESSO, SpotLightSettings().finish)
+    fun auroraIsDefaultAndEspressoFallsBackCleanly() {
+        assertEquals(GlassFinish.AURORA, GlassFinish.fromId(null))
+        assertEquals(GlassFinish.AURORA, GlassFinish.fromId("espresso"))
+        assertEquals(GlassFinish.AURORA, GlassFinish.fromId("unknown_finish"))
+        assertEquals(GlassFinish.AURORA, SpotLightSettings().finish)
     }
 
     @Test
-    fun existingFinishesRemainSelectable() {
-        assertEquals(8, GlassFinish.entries.size)
+    fun allSevenFinishesRemainSelectable() {
+        assertEquals(7, GlassFinish.entries.size)
         assertEquals(GlassFinish.AURORA, GlassFinish.fromId("aurora"))
         assertEquals(GlassFinish.TITANIUM, GlassFinish.fromId("titanium"))
         assertEquals(GlassFinish.GRAPHITE, GlassFinish.fromId("graphite"))

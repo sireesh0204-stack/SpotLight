@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 
 enum class GlassFinish(val id: String, val label: String) {
-    ESPRESSO("espresso", "Espresso 3D"),
     AURORA("aurora", "Aurora"),
     TITANIUM("titanium", "Titanium"),
     GRAPHITE("graphite", "Graphite"),
@@ -15,7 +14,7 @@ enum class GlassFinish(val id: String, val label: String) {
 
     companion object {
         fun fromId(id: String?): GlassFinish =
-            entries.firstOrNull { it.id == id } ?: ESPRESSO
+            entries.firstOrNull { it.id == id } ?: AURORA
     }
 }
 
@@ -128,7 +127,7 @@ enum class HardwareActionType {
 }
 
 data class SpotLightSettings(
-    val finish: GlassFinish = GlassFinish.ESPRESSO,
+    val finish: GlassFinish = GlassFinish.AURORA,
     val layoutStyle: LayoutStyle = LayoutStyle.TITANIUM_ISLAND,
     val filesEnabled: Boolean = true,
     val mediaEnabled: Boolean = true,
