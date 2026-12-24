@@ -15,3 +15,4 @@
 | `a66c314` | v0.1.2: Warm Espresso Dot-Grid Blender 5.3 Cycles 3D default skin, 3D orbs/bar/emblem/backdrop, AGSL bevels, 3D press/open motion (`23/23` tests, signed release APK) | `gate: pass` \| `review: not required` |
 | `c0ee799` | v0.1.3: Revert Espresso 3D theme back to v0.1.1 Aurora liquid-glass style, keep 45fab27 icon (`23/23` tests, signed release APK) | `gate: pass` \| `review: not required` |
 | `c7bc610` | v0.1.4: Fix translucent launch animation, expand world time (California/50 US states/120+ nations/IANA), remove usage access & recommendations (`23/23` tests, signed release APK) | `gate: pass` \| `review: not required` |
+| `fa44445` | v0.1.5: NoDisplay trampoline & zero-anim overlay, 1x1 instant widget, iOS-style rubber-band overscroll (`24/24` tests, signed release APK) | `gate: pass` \| `review: not required` |
