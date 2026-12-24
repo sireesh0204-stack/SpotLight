@@ -1,17 +1,16 @@
 package com.portfolio.spotlight.widget
 
-import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.widget.RemoteViews
 import com.portfolio.spotlight.R
-import com.portfolio.spotlight.SpotlightOverlayActivity
+import com.portfolio.spotlight.service.SpotLightOverlayService
 
 /**
- * 1x1 home-screen widget trigger launching SpotlightOverlayActivity directly with
- * zero custom animation options so OEM launchers never play a FloatingIconView morph.
+ * 1x1 home-screen widget trigger opening the true WindowManager overlay directly
+ * with zero Activity launch or HyperOS icon-zoom animation.
  */
 class SpotLightIconWidgetProvider : AppWidgetProvider() {
 
@@ -20,14 +19,11 @@ class SpotLightIconWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val options = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
-        val launchIntent = SpotlightOverlayActivity.createLaunchIntent(context)
-        val pendingIntent = PendingIntent.getActivity(
+        val pendingIntent = PendingIntent.getService(
             context,
             REQUEST_CODE_LAUNCH,
-            launchIntent,
+            SpotLightOverlayService.createToggleIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            options,
         )
 
         for (appWidgetId in appWidgetIds) {

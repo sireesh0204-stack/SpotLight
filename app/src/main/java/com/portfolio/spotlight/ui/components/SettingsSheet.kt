@@ -56,6 +56,7 @@ fun SettingsSheet(
     settings: SpotLightSettings,
     hasAllFilesAccess: Boolean,
     hasContactsPermission: Boolean,
+    hasOverlayPermission: Boolean = true,
     onClose: () -> Unit,
     onToggleFiles: (Boolean) -> Unit,
     onToggleMedia: (Boolean) -> Unit,
@@ -71,6 +72,7 @@ fun SettingsSheet(
     onOpenAssistantSettings: () -> Unit,
     onRequestContactsPermission: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
+    onOpenOverlayPermission: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val skin = LocalSpotLightSkin.current
@@ -312,6 +314,25 @@ fun SettingsSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                 )
+            }
+
+            if (!hasOverlayPermission) {
+                Spacer(Modifier.height(8.dp))
+                LiquidGlassPill(
+                    active = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tactilePress(onClick = onOpenOverlayPermission),
+                ) {
+                    Text(
+                        text = "Instant overlay (allow)",
+                        style = SpotLightTypography.buttonLabel,
+                        color = skin.activePillInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
             }
 
             if (!hasContactsPermission || !hasAllFilesAccess) {

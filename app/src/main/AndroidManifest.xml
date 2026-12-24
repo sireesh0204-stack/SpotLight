@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:name=".SpotLightApplication"
@@ -27,11 +28,13 @@
         <activity
             android:name=".SpotlightActivity"
             android:exported="true"
-            android:launchMode="standard"
-            android:noHistory="true"
+            android:launchMode="singleTask"
             android:excludeFromRecents="true"
-            android:taskAffinity="com.portfolio.spotlight.trampoline"
-            android:theme="@android:style/Theme.NoDisplay">
+            android:taskAffinity=""
+            android:stateNotNeeded="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize"
+            android:theme="@style/Theme.SpotLight.Overlay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -42,16 +45,9 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".SpotlightOverlayActivity"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:excludeFromRecents="true"
-            android:taskAffinity="com.portfolio.spotlight.overlay"
-            android:stateNotNeeded="true"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustResize"
-            android:theme="@style/Theme.SpotLight.Overlay" />
+        <service
+            android:name=".service.SpotLightOverlayService"
+            android:exported="false" />
 
         <receiver
             android:name=".widget.SpotLightIconWidgetProvider"
@@ -63,6 +59,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/spotlight_icon_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SpotLightSearchBarWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/spotlight_search_bar_widget_info" />
         </receiver>
 
         <service

@@ -9,6 +9,7 @@ import com.portfolio.spotlight.data.FileMediaRepository
 import com.portfolio.spotlight.data.FxRateRepository
 import com.portfolio.spotlight.data.QuickNoteRepository
 import com.portfolio.spotlight.data.SettingsRepository
+import com.portfolio.spotlight.data.ShortcutLauncher
 import com.portfolio.spotlight.domain.AppSearchEngine
 import com.portfolio.spotlight.domain.SmartAnswerEngine
 import com.portfolio.spotlight.model.AiProvider
@@ -59,6 +60,7 @@ data class SpotLightUiState(
     val hasAllFilesAccess: Boolean = false,
     val hasMediaPermission: Boolean = false,
     val hasContactsPermission: Boolean = false,
+    val hasOverlayPermission: Boolean = false,
     val copiedToast: String? = null,
 )
 
@@ -103,6 +105,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
                 hasMediaPermission = fileMediaRepo.hasMediaPermission(),
                 hasContactsPermission = contactRepo.hasContactsPermission(),
+                hasOverlayPermission = ShortcutLauncher.canDrawOverlays(application),
             )
         )
         uiState = _uiState.asStateFlow()
@@ -168,11 +171,12 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             val loaded = appRepo.loadApps(forceRefresh = forceReloadApps)
-            val (filesOk, mediaOk, contactsOk) = withContext(Dispatchers.Default) {
-                Triple(
+            val (filesOk, mediaOk, contactsOk, overlayOk) = withContext(Dispatchers.Default) {
+                Quadruple(
                     fileMediaRepo.hasAllFilesAccess(),
                     fileMediaRepo.hasMediaPermission(),
                     contactRepo.hasContactsPermission(),
+                    ShortcutLauncher.canDrawOverlays(getApplication()),
                 )
             }
             if (contactsOk && !contactRepo.hasCachedContacts()) {
@@ -183,7 +187,8 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 val appsUnchanged = loaded === current.allApps
                 val permsUnchanged = filesOk == current.hasAllFilesAccess &&
                     mediaOk == current.hasMediaPermission &&
-                    contactsOk == current.hasContactsPermission
+                    contactsOk == current.hasContactsPermission &&
+                    overlayOk == current.hasOverlayPermission
                 if (appsUnchanged && permsUnchanged) {
                     return@update current
                 }
@@ -198,10 +203,13 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                     hasAllFilesAccess = filesOk,
                     hasMediaPermission = mediaOk,
                     hasContactsPermission = contactsOk,
+                    hasOverlayPermission = overlayOk,
                 )
             }
         }
     }
+
+    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     fun resetForNewLaunch() {
         lazySearchJob?.cancel()

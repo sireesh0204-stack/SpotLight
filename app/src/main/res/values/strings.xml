@@ -3,4 +3,5 @@
     <string name="assist_service_label">SpotLight Assist</string>
     <string name="tile_label">SpotLight</string>
     <string name="widget_icon_label">SpotLight (Instant)</string>
+    <string name="widget_bar_label">SpotLight Search Bar</string>
 </resources>

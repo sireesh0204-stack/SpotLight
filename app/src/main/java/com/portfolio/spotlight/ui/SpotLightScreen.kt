@@ -129,6 +129,7 @@ fun SpotLightScreen(
     onRequestContactsPermission: () -> Unit,
     onOpenAssistantSettings: () -> Unit,
     onOpenAllFilesAccess: () -> Unit,
+    onOpenOverlayPermission: () -> Unit = {},
 ) {
     val skin = SpotLightSkins.forFinish(state.settings.finish)
     val focusRequester = remember { FocusRequester() }
@@ -252,6 +253,7 @@ fun SpotLightScreen(
                         settings = state.settings,
                         hasAllFilesAccess = state.hasAllFilesAccess,
                         hasContactsPermission = state.hasContactsPermission,
+                        hasOverlayPermission = state.hasOverlayPermission,
                         onClose = { onSetShowSettings(false) },
                         onToggleFiles = onToggleFilesEnabled,
                         onToggleMedia = onToggleMediaEnabled,
@@ -267,6 +269,7 @@ fun SpotLightScreen(
                         onOpenAssistantSettings = onOpenAssistantSettings,
                         onRequestContactsPermission = onRequestContactsPermission,
                         onOpenAllFilesAccess = onOpenAllFilesAccess,
+                        onOpenOverlayPermission = onOpenOverlayPermission,
                         modifier = contentModifier.align(Alignment.BottomCenter),
                     )
                 }
