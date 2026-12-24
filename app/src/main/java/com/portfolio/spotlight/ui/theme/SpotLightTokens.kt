@@ -31,9 +31,34 @@ data class SpotLightSkinPalette(
     val swatchHighlight: Color,
     val swatchCore: Color,
     val shaderTint: Color,
+    val hasAuroraShader: Boolean = false,
 )
 
 object SpotLightSkins {
+    // Inspired by VoiceFlow's Prismatic Smoked Graphite + animated grainy Google-color aurora
+    val Aurora = SpotLightSkinPalette(
+        finish = GlassFinish.AURORA,
+        isLight = false,
+        backdropScrim = Color(0x47090C14),
+        glassStart = Color(0xD9101521),
+        glassEnd = Color(0xEB090C14),
+        keyFill = Color(0x28FFFFFF),
+        rimTopLeft = Color(0xA6E2E8F0),
+        rimBottomRight = Color(0x22E2E8F0),
+        innerSheen = Color(0x33E2E8F0),
+        divider = Color(0x29E2E8F0),
+        activePillStart = Color(0xFFF4F6FA),
+        activePillEnd = Color(0xFFD7DEE9),
+        activePillInk = Color(0xFF090C14),
+        textPrimary = Color(0xFFF7F9FC),
+        textSecondary = Color(0xFFCBD5E1),
+        textMuted = Color(0xFF94A3B8),
+        swatchHighlight = Color(0xFF4285F4),
+        swatchCore = Color(0xFF7D49EB),
+        shaderTint = Color(0xFFE2E8F0),
+        hasAuroraShader = true,
+    )
+
     val Titanium = SpotLightSkinPalette(
         finish = GlassFinish.TITANIUM,
         isLight = false,
@@ -167,6 +192,7 @@ object SpotLightSkins {
     )
 
     fun forFinish(finish: GlassFinish): SpotLightSkinPalette = when (finish) {
+        GlassFinish.AURORA -> Aurora
         GlassFinish.TITANIUM -> Titanium
         GlassFinish.GRAPHITE -> Graphite
         GlassFinish.BRONZE -> Bronze
@@ -269,4 +295,4 @@ object SpotLightTypography {
     )
 }
 
-val LocalSpotLightSkin = staticCompositionLocalOf { SpotLightSkins.Titanium }
+val LocalSpotLightSkin = staticCompositionLocalOf { SpotLightSkins.Aurora }

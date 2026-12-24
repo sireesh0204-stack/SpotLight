@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 
 enum class GlassFinish(val id: String, val label: String) {
+    AURORA("aurora", "Aurora"),
     TITANIUM("titanium", "Titanium"),
     GRAPHITE("graphite", "Graphite"),
     BRONZE("bronze", "Bronze"),
@@ -13,7 +14,7 @@ enum class GlassFinish(val id: String, val label: String) {
 
     companion object {
         fun fromId(id: String?): GlassFinish =
-            entries.firstOrNull { it.id == id } ?: TITANIUM
+            entries.firstOrNull { it.id == id } ?: AURORA
     }
 }
 
@@ -126,7 +127,7 @@ enum class HardwareActionType {
 }
 
 data class SpotLightSettings(
-    val finish: GlassFinish = GlassFinish.TITANIUM,
+    val finish: GlassFinish = GlassFinish.AURORA,
     val layoutStyle: LayoutStyle = LayoutStyle.TITANIUM_ISLAND,
     val filesEnabled: Boolean = true,
     val mediaEnabled: Boolean = true,
@@ -149,6 +150,9 @@ data class AppItem(
     val icon: ImageBitmap? = null,
 ) {
     val stableKey: String get() = "$packageName/$activityName"
+    val searchLabel: String = label.lowercase()
+    val searchWords: List<String> = searchLabel.split(' ', '-', '_', '.')
+    val searchPackageSuffix: String = packageName.substringAfterLast('.').lowercase()
 }
 
 data class FileItem(

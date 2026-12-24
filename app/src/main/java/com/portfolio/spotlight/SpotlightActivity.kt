@@ -332,7 +332,6 @@ class SpotlightActivity : ComponentActivity() {
         // Apply live window blur only after setContent installs PhoneWindow.mDecor (BUG-001)
         try {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.setBackgroundBlurRadius(SpotLightMotion.BackdropBlurRadiusPx)
             window.attributes = window.attributes.apply {
                 blurBehindRadius = SpotLightMotion.BackdropBlurRadiusPx
             }
@@ -408,12 +407,12 @@ class SpotlightActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(
                 if (isOpen) OVERRIDE_TRANSITION_OPEN else OVERRIDE_TRANSITION_CLOSE,
-                0,
-                0,
+                R.anim.no_anim,
+                R.anim.no_anim,
             )
         } else {
             @Suppress("DEPRECATION")
-            overridePendingTransition(0, 0)
+            overridePendingTransition(R.anim.no_anim, R.anim.no_anim)
         }
     }
 

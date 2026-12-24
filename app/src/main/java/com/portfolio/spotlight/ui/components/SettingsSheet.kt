@@ -422,6 +422,9 @@ fun SettingsSheet(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    repeat(3 - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
                 if (idx < skinRows.lastIndex) Spacer(Modifier.height(8.dp))
             }
@@ -644,13 +647,24 @@ private fun SkinSwatchPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
+            val swatchBrush = if (preview.hasAuroraShader) {
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF2574F1),
+                        Color(0xFF16A75D),
+                        Color(0xFFF4B911),
+                        Color(0xFFEA4138),
+                        Color(0xFF7D49EB),
+                    )
+                )
+            } else {
+                Brush.linearGradient(listOf(preview.swatchHighlight, preview.swatchCore))
+            }
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(listOf(preview.swatchHighlight, preview.swatchCore))
-                    )
+                    .background(swatchBrush)
                     .border(0.75.dp, preview.rimTopLeft, CircleShape),
             )
             Spacer(Modifier.width(5.dp))

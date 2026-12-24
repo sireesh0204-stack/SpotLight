@@ -7,7 +7,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.LruCache
 import android.util.Size
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -21,7 +23,33 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class FileMediaRepository(private val context: Context) {
+class FileMediaRepository private constructor(private val context: Context) {
+
+    private data class CachedQuery<T>(
+        val items: List<T>,
+        val cachedAtMs: Long,
+    )
+
+    private val maxThumbCacheKb = (Runtime.getRuntime().maxMemory() / 1024L / 8L)
+        .toInt()
+        .coerceIn(8 * 1024, 48 * 1024)
+
+    private val thumbnailCache = object : LruCache<String, Bitmap>(maxThumbCacheKb) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
+
+    private val fileQueryCache = LruCache<String, CachedQuery<FileItem>>(QUERY_CACHE_ENTRIES)
+    private val mediaQueryCache = LruCache<String, CachedQuery<MediaItem>>(QUERY_CACHE_ENTRIES)
+
+    fun trimMemory(aggressive: Boolean) {
+        if (aggressive) {
+            thumbnailCache.evictAll()
+            fileQueryCache.evictAll()
+            mediaQueryCache.evictAll()
+        } else {
+            thumbnailCache.trimToSize(maxThumbCacheKb / 2)
+        }
+    }
 
     fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
 
@@ -48,6 +76,14 @@ class FileMediaRepository(private val context: Context) {
         withContext(Dispatchers.IO) {
             val query = rawQuery.trim()
             if (query.isEmpty()) return@withContext emptyList()
+
+            val cacheKey = "${query.lowercase(Locale.US)}:$limit"
+            val now = SystemClock.elapsedRealtime()
+            fileQueryCache.get(cacheKey)?.let { cached ->
+                if ((now - cached.cachedAtMs) < QUERY_CACHE_TTL_MS) {
+                    return@withContext cached.items
+                }
+            }
 
             val results = mutableListOf<FileItem>()
             val seenNames = HashSet<String>()
@@ -109,13 +145,23 @@ class FileMediaRepository(private val context: Context) {
                 scanDirectory(root, lowerQuery, depth = 0, maxDepth = 4, limit = limit, results = results, seenNames = seenNames)
             }
 
-            results.take(limit)
+            val finalResults = results.take(limit)
+            fileQueryCache.put(cacheKey, CachedQuery(finalResults, SystemClock.elapsedRealtime()))
+            finalResults
         }
 
     suspend fun searchMedia(rawQuery: String, limit: Int = 16): List<MediaItem> =
         withContext(Dispatchers.IO) {
             val query = rawQuery.trim()
             if (query.isEmpty()) return@withContext emptyList()
+
+            val cacheKey = "${query.lowercase(Locale.US)}:$limit"
+            val now = SystemClock.elapsedRealtime()
+            mediaQueryCache.get(cacheKey)?.let { cached ->
+                if ((now - cached.cachedAtMs) < QUERY_CACHE_TTL_MS) {
+                    return@withContext cached.items
+                }
+            }
 
             val results = mutableListOf<MediaItem>()
             val dateFmt = SimpleDateFormat("MMM", Locale.US)
@@ -173,14 +219,24 @@ class FileMediaRepository(private val context: Context) {
 
             queryCollection(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isVideo = false)
             queryCollection(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, isVideo = true)
-            results.take(limit)
+            val finalResults = results.take(limit)
+            mediaQueryCache.put(cacheKey, CachedQuery(finalResults, SystemClock.elapsedRealtime()))
+            finalResults
         }
 
-    suspend fun loadThumbnail(uri: Uri, sizePx: Int = 360): Bitmap? = withContext(Dispatchers.IO) {
-        try {
-            context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null)
-        } catch (_: Throwable) {
-            null
+    suspend fun loadThumbnail(uri: Uri, sizePx: Int = 360): Bitmap? {
+        val key = "$uri@$sizePx"
+        thumbnailCache.get(key)?.let { return it }
+
+        return withContext(Dispatchers.IO) {
+            thumbnailCache.get(key)?.let { return@withContext it }
+            try {
+                context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null).also { bmp ->
+                    thumbnailCache.put(key, bmp)
+                }
+            } catch (_: Throwable) {
+                null
+            }
         }
     }
 
@@ -256,5 +312,18 @@ class FileMediaRepository(private val context: Context) {
         "txt", "md" -> "text/plain"
         "apk" -> "application/vnd.android.package-archive"
         else -> "*/*"
+    }
+
+    companion object {
+        private const val QUERY_CACHE_ENTRIES = 32
+        private const val QUERY_CACHE_TTL_MS = 2L * 60L * 1000L
+
+        @Volatile
+        private var instance: FileMediaRepository? = null
+
+        fun getInstance(context: Context): FileMediaRepository =
+            instance ?: synchronized(this) {
+                instance ?: FileMediaRepository(context.applicationContext).also { instance = it }
+            }
     }
 }

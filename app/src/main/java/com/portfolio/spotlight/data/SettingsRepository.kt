@@ -20,7 +20,7 @@ class SettingsRepository(context: Context) {
     val settings: StateFlow<SpotLightSettings> = _settings.asStateFlow()
 
     private fun readSettings(): SpotLightSettings = SpotLightSettings(
-        finish = GlassFinish.fromId(prefs.getString(KEY_FINISH, GlassFinish.TITANIUM.id)),
+        finish = GlassFinish.fromId(prefs.getString(KEY_FINISH, GlassFinish.AURORA.id)),
         layoutStyle = LayoutStyle.fromId(prefs.getString(KEY_LAYOUT, LayoutStyle.TITANIUM_ISLAND.id)),
         filesEnabled = prefs.getBoolean(KEY_FILES_ENABLED, true),
         mediaEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, true),

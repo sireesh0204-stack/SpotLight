@@ -3,7 +3,6 @@ package com.portfolio.spotlight.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -63,6 +64,7 @@ import com.portfolio.spotlight.ui.components.ScopeSwitcherRow
 import com.portfolio.spotlight.ui.components.SettingsSheet
 import com.portfolio.spotlight.ui.components.SmartAnswerHeroCard
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
+import com.portfolio.spotlight.ui.glass.LocalAuroraTimeProvider
 import com.portfolio.spotlight.ui.motion.SpotLightMotion
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightSkins
@@ -134,15 +136,33 @@ fun SpotLightScreen(
     val skin = SpotLightSkins.forFinish(state.settings.finish)
     val focusRequester = remember { FocusRequester() }
     val overlayProgress = remember { Animatable(0f) }
+    val auroraTimeState = remember { mutableFloatStateOf(0f) }
+    val auroraTimeProvider = remember { { auroraTimeState.floatValue } }
+
+    LaunchedEffect(skin.hasAuroraShader, isOverlayVisible) {
+        if (!skin.hasAuroraShader || !isOverlayVisible) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                val dt = if (lastNanos == 0L) {
+                    0.016f
+                } else {
+                    ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.002f, 0.05f)
+                }
+                lastNanos = frameNanos
+                auroraTimeState.floatValue = (auroraTimeState.floatValue + dt * 0.44f) % 10_000f
+            }
+        }
+    }
 
     LaunchedEffect(launchGeneration, isOverlayVisible) {
         if (isOverlayVisible) {
             overlayProgress.snapTo(0f)
             overlayProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = SpotLightMotion.EnterDamping,
-                    stiffness = SpotLightMotion.EnterStiffness,
+                animationSpec = tween(
+                    durationMillis = SpotLightMotion.EnterDurationMs,
+                    easing = SpotLightMotion.AquamorphicEasing,
                 ),
             )
         } else {
@@ -173,7 +193,10 @@ fun SpotLightScreen(
         skin.backdropScrim.copy(alpha = if (skin.isLight) 0.78f else 0.72f)
     }.let { it.copy(alpha = it.alpha * progress) }
 
-    CompositionLocalProvider(LocalSpotLightSkin provides skin) {
+    CompositionLocalProvider(
+        LocalSpotLightSkin provides skin,
+        LocalAuroraTimeProvider provides auroraTimeProvider,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -215,7 +238,7 @@ fun SpotLightScreen(
                 .fillMaxWidth()
                 .graphicsLayer {
                     alpha = progress
-                    val scale = 0.96f + (0.04f * progress)
+                    val scale = 0.93f + (0.07f * progress)
                     scaleX = scale
                     scaleY = scale
                     translationY = (1f - progress) * SpotLightMotion.EnterOffsetDp.dp.toPx()

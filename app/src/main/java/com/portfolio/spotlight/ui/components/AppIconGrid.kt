@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -243,34 +244,38 @@ fun ActionOrbButton(
     content: @Composable () -> Unit,
 ) {
     val skin = LocalSpotLightSkin.current
-    val bgBrush = if (highlighted) {
-        Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                skin.glassStart.copy(alpha = 0.72f),
-                skin.glassEnd.copy(alpha = 0.84f),
+    val bgBrush = remember(highlighted, skin) {
+        if (highlighted) {
+            Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    skin.glassStart.copy(alpha = 0.72f),
+                    skin.glassEnd.copy(alpha = 0.84f),
+                )
             )
-        )
+        }
     }
-    val rimBrush = if (highlighted) {
-        Brush.linearGradient(
-            colors = listOf(
-                skin.rimTopLeft,
-                skin.rimBottomRight.copy(alpha = 0.45f),
-            ),
-            start = Offset.Zero,
-            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                skin.rimTopLeft.copy(alpha = 0.34f),
-                skin.rimBottomRight,
-            ),
-            start = Offset.Zero,
-            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-        )
+    val rimBrush = remember(highlighted, skin) {
+        if (highlighted) {
+            Brush.linearGradient(
+                colors = listOf(
+                    skin.rimTopLeft,
+                    skin.rimBottomRight.copy(alpha = 0.45f),
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    skin.rimTopLeft.copy(alpha = 0.34f),
+                    skin.rimBottomRight,
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+            )
+        }
     }
     Box(
         modifier = modifierSafeSemantics(
