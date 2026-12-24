@@ -43,6 +43,7 @@ import com.portfolio.spotlight.model.SearchProvider
 import com.portfolio.spotlight.model.SpotLightSettings
 import com.portfolio.spotlight.ui.glass.LiquidGlassContainer
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
+import com.portfolio.spotlight.ui.motion.rubberBandOverscroll
 import com.portfolio.spotlight.ui.motion.tactilePress
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightRadii
@@ -83,6 +84,7 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .rubberBandOverscroll()
                 .verticalScroll(rememberScrollState())
                 .padding(SpotLightSpacing.gutter),
         ) {

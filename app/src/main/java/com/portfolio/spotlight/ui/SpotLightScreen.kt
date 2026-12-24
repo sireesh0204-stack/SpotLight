@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,6 +71,7 @@ import com.portfolio.spotlight.ui.theme.SpotLightSkins
 import com.portfolio.spotlight.ui.theme.SpotLightSpacing
 import com.portfolio.spotlight.ui.theme.SpotLightTypography
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SpotLightScreen(
     state: SpotLightUiState,
@@ -190,6 +193,7 @@ fun SpotLightScreen(
     CompositionLocalProvider(
         LocalSpotLightSkin provides skin,
         LocalAuroraTimeProvider provides auroraTimeProvider,
+        LocalOverscrollConfiguration provides null,
     ) {
         Box(
             modifier = Modifier

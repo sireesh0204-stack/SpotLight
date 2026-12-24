@@ -52,6 +52,7 @@ import com.portfolio.spotlight.model.FileItem
 import com.portfolio.spotlight.model.MediaItem
 import com.portfolio.spotlight.ui.glass.LiquidGlassContainer
 import com.portfolio.spotlight.ui.glass.LiquidGlassPill
+import com.portfolio.spotlight.ui.motion.rubberBandOverscroll
 import com.portfolio.spotlight.ui.motion.tactilePress
 import com.portfolio.spotlight.ui.theme.LocalSpotLightSkin
 import com.portfolio.spotlight.ui.theme.SpotLightRadii
@@ -153,15 +154,21 @@ fun FilesResultPanel(
                 }
 
                 else -> {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .rubberBandOverscroll(),
                     ) {
-                        items(files, key = { it.id }) { file ->
-                            FileResultRow(
-                                file = file,
-                                onOpen = { onOpenFile(file) },
-                                onShare = { onShareFile(file) },
-                            )
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(files, key = { it.id }) { file ->
+                                FileResultRow(
+                                    file = file,
+                                    onOpen = { onOpenFile(file) },
+                                    onShare = { onShareFile(file) },
+                                )
+                            }
                         }
                     }
                 }

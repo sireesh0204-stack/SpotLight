@@ -27,13 +27,11 @@
         <activity
             android:name=".SpotlightActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="standard"
+            android:noHistory="true"
             android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:stateNotNeeded="true"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustResize"
-            android:theme="@style/Theme.SpotLight.Overlay">
+            android:taskAffinity="com.portfolio.spotlight.trampoline"
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -43,6 +41,29 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".SpotlightOverlayActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.portfolio.spotlight.overlay"
+            android:stateNotNeeded="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize"
+            android:theme="@style/Theme.SpotLight.Overlay" />
+
+        <receiver
+            android:name=".widget.SpotLightIconWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_icon_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/spotlight_icon_widget_info" />
+        </receiver>
 
         <service
             android:name=".service.SpotLightAssistService"
