@@ -19,21 +19,40 @@ class SettingsRepository(context: Context) {
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<SpotLightSettings> = _settings.asStateFlow()
 
-    private fun readSettings(): SpotLightSettings = SpotLightSettings(
-        finish = GlassFinish.fromId(prefs.getString(KEY_FINISH, GlassFinish.AURORA.id)),
-        layoutStyle = LayoutStyle.fromId(prefs.getString(KEY_LAYOUT, LayoutStyle.TITANIUM_ISLAND.id)),
-        filesEnabled = prefs.getBoolean(KEY_FILES_ENABLED, true),
-        mediaEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, true),
-        contactsEnabled = prefs.getBoolean(KEY_CONTACTS_ENABLED, true),
-        clipboardSuggestionsEnabled = prefs.getBoolean(KEY_CLIPBOARD_SUGGESTIONS_ENABLED, false),
-        autoOpenSingleApp = prefs.getBoolean(KEY_AUTO_OPEN_SINGLE_APP, true),
-        aiProvider = AiProvider.fromId(prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id)),
-        searchProvider = SearchProvider.fromId(prefs.getString(KEY_SEARCH_PROVIDER, SearchProvider.GOOGLE.id)),
-        showLensShortcut = prefs.getBoolean(KEY_SHOW_LENS, true),
-        showSongShortcut = prefs.getBoolean(KEY_SHOW_SONG, true),
-        showOffHomeFrequent = prefs.getBoolean(KEY_SHOW_OFF_HOME, true),
-        homeScreenPackages = prefs.getStringSet(KEY_HOME_PACKAGES, emptySet())?.toSet() ?: emptySet(),
-    )
+    private fun readSettings(): SpotLightSettings {
+        val migrationVersion = prefs.getInt(KEY_THEME_MIGRATION, 0)
+        val storedFinish = prefs.getString(KEY_FINISH, null)
+        val resolvedFinish = if (migrationVersion < CURRENT_THEME_MIGRATION) {
+            val migrated = if (storedFinish == null || storedFinish == GlassFinish.AURORA.id) {
+                GlassFinish.ESPRESSO
+            } else {
+                GlassFinish.fromId(storedFinish)
+            }
+            prefs.edit()
+                .putString(KEY_FINISH, migrated.id)
+                .putInt(KEY_THEME_MIGRATION, CURRENT_THEME_MIGRATION)
+                .apply()
+            migrated
+        } else {
+            GlassFinish.fromId(storedFinish)
+        }
+
+        return SpotLightSettings(
+            finish = resolvedFinish,
+            layoutStyle = LayoutStyle.fromId(prefs.getString(KEY_LAYOUT, LayoutStyle.TITANIUM_ISLAND.id)),
+            filesEnabled = prefs.getBoolean(KEY_FILES_ENABLED, true),
+            mediaEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, true),
+            contactsEnabled = prefs.getBoolean(KEY_CONTACTS_ENABLED, true),
+            clipboardSuggestionsEnabled = prefs.getBoolean(KEY_CLIPBOARD_SUGGESTIONS_ENABLED, false),
+            autoOpenSingleApp = prefs.getBoolean(KEY_AUTO_OPEN_SINGLE_APP, true),
+            aiProvider = AiProvider.fromId(prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id)),
+            searchProvider = SearchProvider.fromId(prefs.getString(KEY_SEARCH_PROVIDER, SearchProvider.GOOGLE.id)),
+            showLensShortcut = prefs.getBoolean(KEY_SHOW_LENS, true),
+            showSongShortcut = prefs.getBoolean(KEY_SHOW_SONG, true),
+            showOffHomeFrequent = prefs.getBoolean(KEY_SHOW_OFF_HOME, true),
+            homeScreenPackages = prefs.getStringSet(KEY_HOME_PACKAGES, emptySet())?.toSet() ?: emptySet(),
+        )
+    }
 
     fun update(transform: (SpotLightSettings) -> SpotLightSettings) {
         val next = transform(_settings.value)
@@ -57,6 +76,8 @@ class SettingsRepository(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "spotlight_settings"
+        private const val KEY_THEME_MIGRATION = "theme_migration_version"
+        private const val CURRENT_THEME_MIGRATION = 1
         private const val KEY_FINISH = "glass_finish"
         private const val KEY_LAYOUT = "layout_style"
         private const val KEY_FILES_ENABLED = "files_enabled"

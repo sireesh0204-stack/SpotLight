@@ -38,8 +38,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.portfolio.spotlight.R
 import com.portfolio.spotlight.model.AiProvider
 import com.portfolio.spotlight.model.AppItem
 import com.portfolio.spotlight.model.GlassFinish
@@ -102,19 +104,41 @@ fun SettingsSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(skin.keyFill),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = null,
-                            tint = skin.textPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    if (skin.hasEspresso3D) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.espresso_orb_idle),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                            Image(
+                                painter = painterResource(R.drawable.espresso_magnifier_badge_3d),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(skin.keyFill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = null,
+                                tint = skin.textPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -405,7 +429,7 @@ fun SettingsSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // 6. Glass Finish (6 metallic hardware swatches)
+            // 6. Glass Finish (8 metallic hardware swatches)
             SectionLabel("Glass Finish")
             Spacer(Modifier.height(8.dp))
             val skinRows = GlassFinish.entries.chunked(3)
@@ -647,26 +671,38 @@ private fun SkinSwatchPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            val swatchBrush = if (preview.hasAuroraShader) {
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF2574F1),
-                        Color(0xFF16A75D),
-                        Color(0xFFF4B911),
-                        Color(0xFFEA4138),
-                        Color(0xFF7D49EB),
-                    )
+            if (preview.hasEspresso3D) {
+                Image(
+                    painter = painterResource(R.drawable.espresso_orb_active),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(15.dp)
+                        .clip(CircleShape)
+                        .border(0.75.dp, preview.rimTopLeft, CircleShape),
                 )
             } else {
-                Brush.linearGradient(listOf(preview.swatchHighlight, preview.swatchCore))
+                val swatchBrush = if (preview.hasAuroraShader) {
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF2574F1),
+                            Color(0xFF16A75D),
+                            Color(0xFFF4B911),
+                            Color(0xFFEA4138),
+                            Color(0xFF7D49EB),
+                        )
+                    )
+                } else {
+                    Brush.linearGradient(listOf(preview.swatchHighlight, preview.swatchCore))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(swatchBrush)
+                        .border(0.75.dp, preview.rimTopLeft, CircleShape),
+                )
             }
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(swatchBrush)
-                    .border(0.75.dp, preview.rimTopLeft, CircleShape),
-            )
             Spacer(Modifier.width(5.dp))
             Text(
                 text = finish.label,

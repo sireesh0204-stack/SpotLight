@@ -1,5 +1,7 @@
 package com.portfolio.spotlight.ui.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,16 +33,24 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.portfolio.spotlight.R
 import com.portfolio.spotlight.model.AiProvider
 import com.portfolio.spotlight.model.SearchProvider
 import com.portfolio.spotlight.model.SearchScope
@@ -68,115 +78,164 @@ fun HeroSearchBar(
     modifier: Modifier = Modifier,
 ) {
     val skin = LocalSpotLightSkin.current
-    LiquidGlassPill(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp),
-        active = false,
-        skin = skin,
-        content = {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    val innerRow: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = if (skin.hasEspresso3D) 14.dp else 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (skin.hasEspresso3D) {
+                Image(
+                    painter = painterResource(R.drawable.espresso_magnifier_badge_3d),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
                     tint = skin.textSecondary,
                     modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.width(10.dp))
+            }
+            Spacer(Modifier.width(if (skin.hasEspresso3D) 8.dp else 10.dp))
 
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = "Search apps...",
-                            style = SpotLightTypography.searchInput,
-                            color = skin.textMuted,
-                            maxLines = 1,
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        textStyle = SpotLightTypography.searchInput.copy(color = skin.textPrimary),
-                        cursorBrush = SolidColor(skin.textPrimary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = "Search apps...",
+                        style = SpotLightTypography.searchInput,
+                        color = skin.textMuted,
+                        maxLines = 1,
                     )
                 }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = SpotLightTypography.searchInput.copy(color = skin.textPrimary),
+                    cursorBrush = SolidColor(skin.textPrimary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+            }
 
-                Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(6.dp))
 
-                if (query.isNotEmpty()) {
-                    ActionOrbButton(
-                        onClick = { onQueryChange("") },
-                        contentDescription = "Clear search",
-                        size = 36.dp,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = skin.textPrimary,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-                } else {
-                    ActionOrbButton(
-                        onClick = onVoiceClick,
-                        contentDescription = "Voice search",
-                        size = 36.dp,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Mic,
-                            contentDescription = null,
-                            tint = skin.textSecondary,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-                }
-
-                if (showExpandChevron) {
-                    Spacer(Modifier.width(6.dp))
-                    ActionOrbButton(
-                        onClick = onToggleExpand,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        size = 36.dp,
-                    ) {
-                        Icon(
-                            imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = null,
-                            tint = skin.textPrimary,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(6.dp))
+            if (query.isNotEmpty()) {
                 ActionOrbButton(
-                    onClick = onOpenSettings,
-                    contentDescription = "Settings",
+                    onClick = { onQueryChange("") },
+                    contentDescription = "Clear search",
                     size = 36.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.MoreVert,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = null,
                         tint = skin.textPrimary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            } else {
+                ActionOrbButton(
+                    onClick = onVoiceClick,
+                    contentDescription = "Voice search",
+                    size = 36.dp,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        tint = skin.textSecondary,
+                        modifier = Modifier.size(17.dp),
                     )
                 }
             }
-        },
-    )
+
+            if (showExpandChevron) {
+                Spacer(Modifier.width(6.dp))
+                ActionOrbButton(
+                    onClick = onToggleExpand,
+                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    size = 36.dp,
+                ) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = null,
+                        tint = skin.textPrimary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(6.dp))
+            ActionOrbButton(
+                onClick = onOpenSettings,
+                contentDescription = "Settings",
+                size = 36.dp,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = null,
+                    tint = skin.textPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+
+    if (skin.hasEspresso3D) {
+        val pillShape = RoundedCornerShape(SpotLightRadii.pill)
+        val tiBevelRim = remember {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color(0xE6FFFBF2),
+                    Color(0x99E0D9CD),
+                    Color(0x66AEA699),
+                    Color(0x407A7368),
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+            )
+        }
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = pillShape,
+                    ambientColor = Color(0xCC040302),
+                    spotColor = Color(0xF5000000),
+                )
+                .clip(pillShape)
+                .border(width = 1.dp, brush = tiBevelRim, shape = pillShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.espresso_search_hero_3d),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.matchParentSize(),
+            )
+            innerRow()
+        }
+    } else {
+        LiquidGlassPill(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            active = false,
+            skin = skin,
+            content = { innerRow() },
+        )
+    }
 }
 
 /**

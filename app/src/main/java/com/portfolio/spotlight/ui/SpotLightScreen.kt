@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.portfolio.spotlight.R
 import com.portfolio.spotlight.data.FileMediaRepository
 import com.portfolio.spotlight.model.AiProvider
 import com.portfolio.spotlight.model.AppItem
@@ -197,26 +201,43 @@ fun SpotLightScreen(
         LocalSpotLightSkin provides skin,
         LocalAuroraTimeProvider provides auroraTimeProvider,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(effectiveScrim)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {
-                        when {
-                            state.showHomeAppPicker -> onSetShowHomePicker(false)
-                            state.showSettings -> onSetShowSettings(false)
-                            else -> onDismiss()
-                        }
-                    },
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (skin.hasEspresso3D) {
+                Image(
+                    painter = painterResource(R.drawable.espresso_studio_backdrop),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = (if (isCrossWindowBlurEnabled) 0.56f else 0.92f) * progress
+                            val bgScale = 1.04f - (0.04f * progress)
+                            scaleX = bgScale
+                            scaleY = bgScale
+                        },
                 )
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = SpotLightSpacing.gutter, vertical = 12.dp),
-        ) {
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(effectiveScrim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            when {
+                                state.showHomeAppPicker -> onSetShowHomePicker(false)
+                                state.showSettings -> onSetShowSettings(false)
+                                else -> onDismiss()
+                            }
+                        },
+                    )
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = SpotLightSpacing.gutter, vertical = 12.dp),
+            ) {
             // Copied toast pill at top
             AnimatedVisibility(
                 visible = state.copiedToast != null,
@@ -242,6 +263,10 @@ fun SpotLightScreen(
                     scaleX = scale
                     scaleY = scale
                     translationY = (1f - progress) * SpotLightMotion.EnterOffsetDp.dp.toPx()
+                    if (skin.hasEspresso3D) {
+                        cameraDistance = 14f * density
+                        rotationX = (1f - progress) * 8f
+                    }
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -583,6 +608,7 @@ fun SpotLightScreen(
                         if (!isTop) Spacer(Modifier.height(2.dp))
                     }
                 }
+            }
             }
         }
     }
