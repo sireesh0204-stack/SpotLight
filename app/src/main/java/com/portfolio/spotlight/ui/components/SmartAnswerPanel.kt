@@ -28,7 +28,9 @@ import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Wifi
@@ -64,6 +66,7 @@ fun SmartAnswerHeroCard(
     onCopy: (String) -> Unit,
     onSwapCurrency: () -> Unit,
     onSelectSplit: (Int) -> Unit,
+    onRegenerateTool: () -> Unit = {}, // TEMP_STUB_FOR_UX_MERGE
     onOpenCalculator: () -> Unit,
     onOpenCalendar: () -> Unit = {},
     onHardwareAction: (HardwareActionType) -> Unit = {},
@@ -266,6 +269,14 @@ fun SmartAnswerHeroCard(
                         HardwareActionType.BRIGHTNESS -> Icons.Rounded.Brightness6
                         HardwareActionType.BATTERY -> Icons.Rounded.BatteryChargingFull
                         HardwareActionType.SOUND -> Icons.AutoMirrored.Rounded.VolumeUp
+                        // TEMP_STUB_FOR_UX_MERGE
+                        HardwareActionType.SETTINGS,
+                        HardwareActionType.STORAGE,
+                        HardwareActionType.DEVELOPER,
+                        HardwareActionType.AIRPLANE,
+                        HardwareActionType.LOCATION,
+                        HardwareActionType.NFC,
+                        HardwareActionType.APPS -> Icons.Rounded.Settings
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -604,6 +615,24 @@ fun SmartAnswerHeroCard(
 
                             is SmartAnswer.WorldClockBoardAnswer,
                             is SmartAnswer.ColorSwatchAnswer -> Unit
+
+                            // TEMP_STUB_FOR_UX_MERGE
+                            is SmartAnswer.QuickToolAnswer -> {
+                                if (answer.canRegenerate) {
+                                    ActionOrbButton(
+                                        onClick = onRegenerateTool,
+                                        contentDescription = "Regenerate",
+                                        size = 42.dp,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = null,
+                                            tint = skin.textPrimary,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                }
+                            }
 
                             else -> {
                                 ActionOrbButton(

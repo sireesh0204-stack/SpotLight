@@ -9,6 +9,8 @@ import androidx.core.content.ContextCompat
 import com.portfolio.spotlight.data.AppRepository
 import com.portfolio.spotlight.data.ContactRepository
 import com.portfolio.spotlight.data.FileMediaRepository
+import com.portfolio.spotlight.data.LaunchHistoryRepository
+import com.portfolio.spotlight.data.QuickNoteRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,8 +22,9 @@ class SpotLightApplication : Application() {
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
+            val changedPackage = intent?.data?.schemeSpecificPart
             val repo = AppRepository.getInstance(context)
-            repo.invalidateAppList()
+            repo.invalidatePackage(changedPackage)
             repo.warmUp(appScope)
         }
     }
@@ -29,6 +32,8 @@ class SpotLightApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        LaunchHistoryRepository.getInstance(this).warmUp()
+        QuickNoteRepository.getInstance(this).warmUp()
         AppRepository.getInstance(this).warmUp(appScope)
 
         val contactRepo = ContactRepository.getInstance(this)

@@ -19,10 +19,22 @@ import com.portfolio.spotlight.model.ClipboardKind
 import com.portfolio.spotlight.model.ClipboardSuggestion
 import com.portfolio.spotlight.model.HardwareActionType
 import com.portfolio.spotlight.model.SearchProvider
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 object ShortcutLauncher {
+
+    private val urlWithSchemeRegex = Regex(
+        """^https?://[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:[0-9]{1,5})?(/[^\s]*)?$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val bareDomainRegex = Regex(
+        """^(?:www\.)?[a-zA-Z0-9-]{1,63}(?:\.[a-zA-Z0-9-]{1,63})*\.[a-zA-Z]{2,16}(?:/[^\s]*)?$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val phoneRegex = Regex("""^\+?[\d\s\-()]{7,20}$""")
 
     fun launchApp(context: Context, app: AppItem): Boolean {
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
@@ -51,8 +63,10 @@ object ShortcutLauncher {
             if (appIntent != null && startSafe(context, appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
                 return true
             }
-            val url = String.format(provider.webUrlTemplate, "")
-            return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return startSafe(
+                context,
+                Intent(Intent.ACTION_VIEW, Uri.parse(provider.baseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
         }
 
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -106,32 +120,50 @@ object ShortcutLauncher {
         )
     }
 
+    fun launchVoiceSearch(context: Context): Boolean {
+        val voiceSearch = Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (startSafe(context, voiceSearch)) return true
+        val voiceAction = Intent(Intent.ACTION_VOICE_COMMAND).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (startSafe(context, voiceAction)) return true
+        return launchWebSearch(context, SearchProvider.GOOGLE, "")
+    }
+
     fun launchSongSearch(context: Context): Boolean {
         val musicSearch = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (startSafe(context, musicSearch)) return true
-        val voiceSearch = Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        if (startSafe(context, voiceSearch)) return true
         return startSafe(
             context,
             Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=hum+to+search")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 
-    fun toggleFlashlight(context: Context, currentlyOn: Boolean): Boolean {
-        val target = !currentlyOn
-        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return currentlyOn
+    fun findTorchCameraId(context: Context): String? {
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return null
         return try {
-            val backCameraId = cameraManager.cameraIdList.firstOrNull { id ->
+            cameraManager.cameraIdList.firstOrNull { id ->
                 val chars = cameraManager.getCameraCharacteristics(id)
                 chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
                     chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
             } ?: cameraManager.cameraIdList.firstOrNull { id ->
                 cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun toggleFlashlight(context: Context, currentlyOn: Boolean): Boolean {
+        val target = !currentlyOn
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return currentlyOn
+        return try {
+            val backCameraId = findTorchCameraId(context)
             if (backCameraId != null) {
                 cameraManager.setTorchMode(backCameraId, target)
                 target
@@ -144,24 +176,36 @@ object ShortcutLauncher {
     }
 
     fun openHardwareSetting(context: Context, type: HardwareActionType) {
-        val intent = when (type) {
+        val primary = when (type) {
             HardwareActionType.FLASHLIGHT -> return
             HardwareActionType.WIFI -> Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
             HardwareActionType.BLUETOOTH -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-            HardwareActionType.HOTSPOT -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
-            HardwareActionType.DND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            HardwareActionType.HOTSPOT -> Intent("android.settings.TETHER_SETTINGS")
+            HardwareActionType.DND -> Intent("android.settings.ZEN_MODE_SETTINGS")
             HardwareActionType.BRIGHTNESS -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
             HardwareActionType.BATTERY -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
             HardwareActionType.SOUND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            HardwareActionType.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
+            HardwareActionType.STORAGE -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+            HardwareActionType.DEVELOPER -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            HardwareActionType.AIRPLANE -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            HardwareActionType.LOCATION -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            HardwareActionType.NFC -> Intent(Settings.ACTION_NFC_SETTINGS)
+            HardwareActionType.APPS -> Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS)
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        if (!startSafe(context, intent)) {
+        if (!startSafe(context, primary)) {
             val fallback = when (type) {
                 HardwareActionType.WIFI -> Intent(Settings.ACTION_WIFI_SETTINGS)
-                HardwareActionType.DND -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                HardwareActionType.HOTSPOT -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                HardwareActionType.DND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+                HardwareActionType.DEVELOPER -> Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)
+                HardwareActionType.APPS -> Intent(Settings.ACTION_APPLICATION_SETTINGS)
                 else -> Intent(Settings.ACTION_SETTINGS)
             }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startSafe(context, fallback)
+            if (!startSafe(context, fallback)) {
+                startSafe(context, Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
     }
 
@@ -194,7 +238,14 @@ object ShortcutLauncher {
         if (startSafe(context, Intent(AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
             return true
         }
-        for (pkg in listOf("com.android.deskclock", "com.google.android.deskclock")) {
+        val clockPackages = listOf(
+            "com.android.deskclock",
+            "com.google.android.deskclock",
+            "com.sec.android.app.clockpackage",
+            "com.oneplus.deskclock",
+            "com.coloros.alarmclock",
+        )
+        for (pkg in clockPackages) {
             context.packageManager.getLaunchIntentForPackage(pkg)?.let {
                 if (startSafe(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
             }
@@ -223,11 +274,13 @@ object ShortcutLauncher {
 
     fun dialNumber(context: Context, number: String): Boolean {
         val cleaned = number.filter { it.isDigit() || it == '+' }
+        if (cleaned.isEmpty()) return false
         return startSafe(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleaned")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun openWhatsApp(context: Context, number: String): Boolean {
         val digits = number.filter { it.isDigit() }
+        if (digits.isEmpty()) return false
         val url = "https://wa.me/$digits"
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             setPackage("com.whatsapp")
@@ -239,6 +292,7 @@ object ShortcutLauncher {
 
     fun sendSms(context: Context, number: String): Boolean {
         val cleaned = number.filter { it.isDigit() || it == '+' }
+        if (cleaned.isEmpty()) return false
         return startSafe(context, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleaned")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -266,7 +320,11 @@ object ShortcutLauncher {
     }
 
     fun openUrl(context: Context, url: String): Boolean {
-        val normalized = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        val normalized = if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
+            url
+        } else {
+            "https://$url"
+        }
         return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -302,20 +360,54 @@ object ShortcutLauncher {
             if (!clipboard.hasPrimaryClip()) return null
             val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
                 ?: return null
-            if (text.length < 3 || text.length > 240) return null
-            val snippet = text.replace('\n', ' ').let {
-                if (it.length > 36) it.take(36) + "…" else it
+            classifyClipboardText(text)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    internal fun classifyClipboardText(text: String): ClipboardSuggestion? {
+        if (text.length < 3 || text.length > 240) return null
+        val snippet = text.replace('\n', ' ').let {
+            if (it.length > 36) it.take(36) + "…" else it
+        }
+        val kind = when {
+            isLikelyUrl(text) -> ClipboardKind.URL
+            phoneRegex.matches(text) && text.count { it.isDigit() } >= 7 -> ClipboardKind.PHONE
+            else -> return null
+        }
+        return ClipboardSuggestion(rawText = text, displaySnippet = snippet, kind = kind)
+    }
+
+    internal fun isLikelyUrl(text: String): Boolean {
+        if (text.any { it.isWhitespace() }) return false
+        if (urlWithSchemeRegex.matches(text)) return true
+        if (!bareDomainRegex.matches(text)) return false
+        // Guard against version strings like "v0.1.7" or decimals like "12.34"
+        val host = text.substringBefore('/')
+        val tld = host.substringAfterLast('.')
+        return tld.length >= 2 && tld.all { it.isLetter() }
+    }
+
+    fun readLocalIpv4Address(): String? {
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList() ?: return null
+            var fallback: String? = null
+            for (iface in interfaces) {
+                if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
+                val addrs = iface.inetAddresses?.toList() ?: continue
+                for (addr in addrs) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        val name = iface.name.orEmpty().lowercase()
+                        if (name.startsWith("wlan") || name.startsWith("eth") || name.startsWith("en")) {
+                            return ip
+                        }
+                        if (fallback == null) fallback = ip
+                    }
+                }
             }
-            val urlRegex = Regex("""^(https?://)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(/[^\s]*)?$""")
-            val phoneRegex = Regex("""^\+?[\d\s\-()]{7,20}$""")
-            val kind = when {
-                text.startsWith("http://", ignoreCase = true) ||
-                    text.startsWith("https://", ignoreCase = true) ||
-                    urlRegex.matches(text) -> ClipboardKind.URL
-                phoneRegex.matches(text) && text.count { it.isDigit() } >= 7 -> ClipboardKind.PHONE
-                else -> return null
-            }
-            ClipboardSuggestion(rawText = text, displaySnippet = snippet, kind = kind)
+            fallback
         } catch (_: Throwable) {
             null
         }

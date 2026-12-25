@@ -11,6 +11,7 @@ class SpotLightSettingsTest {
         assertEquals(GlassFinish.AURORA, GlassFinish.fromId("espresso"))
         assertEquals(GlassFinish.AURORA, GlassFinish.fromId("unknown_finish"))
         assertEquals(GlassFinish.AURORA, SpotLightSettings().finish)
+        assertEquals(true, SpotLightSettings().showRecentApps)
     }
 
     @Test

@@ -28,8 +28,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AppRepository private constructor(private val context: Context) {
 
     private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
+    private val launchHistory = LaunchHistoryRepository.getInstance(context)
     private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val iconFillRunning = AtomicBoolean(false)
+    private val listLock = Any()
 
     private val _appsFlow = MutableStateFlow<List<AppItem>>(emptyList())
     val appsFlow: StateFlow<List<AppItem>> = _appsFlow.asStateFlow()
@@ -44,6 +46,40 @@ class AppRepository private constructor(private val context: Context) {
 
     fun invalidateAppList() {
         lastLoadedAtMs = 0L
+    }
+
+    fun invalidatePackage(packageName: String?) {
+        if (!packageName.isNullOrBlank()) {
+            val prefix = "$packageName/"
+            val keysToRemove = iconCache.keys.filter { it.startsWith(prefix) }
+            for (k in keysToRemove) {
+                iconCache.remove(k)
+            }
+        } else {
+            iconCache.clear()
+        }
+        lastLoadedAtMs = 0L
+    }
+
+    fun applyLaunchHistory(frecencyMap: Map<String, Long>) {
+        synchronized(listLock) {
+            val current = cachedApps
+            if (current.isEmpty()) return
+            var changed = false
+            val updated = current.map { item ->
+                val nextScore = frecencyMap[item.stableKey] ?: 0L
+                if (item.usageScore != nextScore) {
+                    changed = true
+                    item.copy(usageScore = nextScore)
+                } else {
+                    item
+                }
+            }
+            if (changed) {
+                cachedApps = updated
+                _appsFlow.value = updated
+            }
+        }
     }
 
     fun warmUp(scope: CoroutineScope = bgScope) {
@@ -61,6 +97,8 @@ class AppRepository private constructor(private val context: Context) {
 
         return withContext(Dispatchers.Default) {
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+            val selfPackage = context.packageName
+            val frecencyMap = launchHistory.frecencyMap()
 
             // Phase 1: Metadata-first (instant, uses already-cached icons only)
             val launcherEntries = ArrayList<Pair<String, LauncherActivityInfo>>()
@@ -71,6 +109,7 @@ class AppRepository private constructor(private val context: Context) {
                 val activities = launcherApps.getActivityList(null, Process.myUserHandle())
                 for (info in activities) {
                     val pkg = info.applicationInfo.packageName
+                    if (pkg == selfPackage) continue
                     val act = info.name
                     val key = "$pkg/$act"
                     launcherEntries += key to info
@@ -78,6 +117,7 @@ class AppRepository private constructor(private val context: Context) {
                         packageName = pkg,
                         activityName = act,
                         label = info.label.toString(),
+                        usageScore = frecencyMap[key] ?: 0L,
                         icon = iconCache[key],
                     )
                 }
@@ -86,6 +126,7 @@ class AppRepository private constructor(private val context: Context) {
                 val resolved = context.packageManager.queryIntentActivities(intent, 0)
                 for (info in resolved) {
                     val pkg = info.activityInfo.packageName
+                    if (pkg == selfPackage) continue
                     val act = info.activityInfo.name
                     val key = "$pkg/$act"
                     resolveEntries += key to info
@@ -93,17 +134,29 @@ class AppRepository private constructor(private val context: Context) {
                         packageName = pkg,
                         activityName = act,
                         label = info.loadLabel(context.packageManager).toString(),
+                        usageScore = frecencyMap[key] ?: 0L,
                         icon = iconCache[key],
                     )
                 }
             }
 
             val phase1 = rawItems.distinctBy { it.stableKey }.sortedBy { it.searchLabel }
-            cachedApps = phase1
-            lastLoadedAtMs = SystemClock.elapsedRealtime()
-            _appsFlow.value = phase1
+            val validKeys = phase1.mapTo(HashSet(phase1.size)) { it.stableKey }
 
-            // Phase 2: Decode missing icons asynchronously (top 16 by usage first)
+            // Evict leaked icons for uninstalled packages
+            val staleIconKeys = iconCache.keys.filter { it !in validKeys }
+            for (stale in staleIconKeys) {
+                iconCache.remove(stale)
+            }
+            launchHistory.pruneMissing(validKeys)
+
+            synchronized(listLock) {
+                cachedApps = phase1
+                lastLoadedAtMs = SystemClock.elapsedRealtime()
+                _appsFlow.value = phase1
+            }
+
+            // Phase 2: Decode missing icons asynchronously (top 16 by local frecency first)
             val hasMissingIcons = phase1.any { it.icon == null }
             if (hasMissingIcons && iconFillRunning.compareAndSet(false, true)) {
                 bgScope.launch {
@@ -120,14 +173,14 @@ class AppRepository private constructor(private val context: Context) {
     }
 
     private fun fillMissingIcons(
-        baseList: List<AppItem>,
+        snapshot: List<AppItem>,
         launcherEntries: List<Pair<String, LauncherActivityInfo>>,
         resolveEntries: List<Pair<String, ResolveInfo>>,
     ) {
         val launcherMap = if (launcherEntries.isNotEmpty()) launcherEntries.toMap() else null
         val resolveMap = if (resolveEntries.isNotEmpty()) resolveEntries.toMap() else null
 
-        val missingKeys = baseList
+        val missingKeys = snapshot
             .filter { it.icon == null }
             .sortedWith(compareByDescending<AppItem> { it.usageScore }.thenBy { it.searchLabel })
             .map { it.stableKey }
@@ -149,13 +202,25 @@ class AppRepository private constructor(private val context: Context) {
             return true
         }
 
-        fun publishUpdated() {
-            val refreshed = baseList.map { item ->
-                val cachedIcon = iconCache[item.stableKey]
-                if (item.icon == null && cachedIcon != null) item.copy(icon = cachedIcon) else item
+        fun publishMergedIntoLatest() {
+            synchronized(listLock) {
+                val latest = cachedApps
+                if (latest.isEmpty()) return
+                var changed = false
+                val refreshed = latest.map { item ->
+                    val cachedIcon = iconCache[item.stableKey]
+                    if (item.icon == null && cachedIcon != null) {
+                        changed = true
+                        item.copy(icon = cachedIcon)
+                    } else {
+                        item
+                    }
+                }
+                if (changed) {
+                    cachedApps = refreshed
+                    _appsFlow.value = refreshed
+                }
             }
-            cachedApps = refreshed
-            _appsFlow.value = refreshed
         }
 
         val topBatch = missingKeys.take(TOP_ICON_BATCH)
@@ -163,21 +228,25 @@ class AppRepository private constructor(private val context: Context) {
         for (key in topBatch) {
             if (decodeKey(key)) topDecoded = true
         }
-        if (topDecoded) publishUpdated()
+        if (topDecoded) publishMergedIntoLatest()
 
         var restDecoded = false
         for (i in topBatch.size until missingKeys.size) {
             if (decodeKey(missingKeys[i])) restDecoded = true
         }
-        if (restDecoded) publishUpdated()
+        if (restDecoded) publishMergedIntoLatest()
     }
 
     private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
-            return drawable.bitmap.asImageBitmap()
+            val bmp = drawable.bitmap
+            if (bmp.width <= MAX_ICON_PX && bmp.height <= MAX_ICON_PX) {
+                return bmp.asImageBitmap()
+            }
+            val scaled = Bitmap.createScaledBitmap(bmp, MAX_ICON_PX, MAX_ICON_PX, true)
+            return scaled.asImageBitmap()
         }
-        val size = 128
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(MAX_ICON_PX, MAX_ICON_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, canvas.width, canvas.height)
         drawable.draw(canvas)
@@ -187,6 +256,7 @@ class AppRepository private constructor(private val context: Context) {
     companion object {
         private const val CACHE_TTL_MS = 10L * 60L * 1000L
         private const val TOP_ICON_BATCH = 16
+        private const val MAX_ICON_PX = 144
 
         @Volatile
         private var instance: AppRepository? = null

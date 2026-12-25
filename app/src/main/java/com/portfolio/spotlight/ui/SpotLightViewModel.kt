@@ -7,8 +7,10 @@ import com.portfolio.spotlight.data.AppRepository
 import com.portfolio.spotlight.data.ContactRepository
 import com.portfolio.spotlight.data.FileMediaRepository
 import com.portfolio.spotlight.data.FxRateRepository
+import com.portfolio.spotlight.data.LaunchHistoryRepository
 import com.portfolio.spotlight.data.QuickNoteRepository
 import com.portfolio.spotlight.data.SettingsRepository
+import com.portfolio.spotlight.data.ShortcutLauncher
 import com.portfolio.spotlight.domain.AppSearchEngine
 import com.portfolio.spotlight.domain.SmartAnswerEngine
 import com.portfolio.spotlight.model.AiProvider
@@ -36,6 +38,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.SecureRandom
+import java.util.Locale
 
 data class SpotLightUiState(
     val query: String = "",
@@ -44,6 +48,7 @@ data class SpotLightUiState(
     val showSettings: Boolean = false,
     val settings: SpotLightSettings = SpotLightSettings(),
     val allApps: List<AppItem> = emptyList(),
+    val recentApps: List<AppItem> = emptyList(),
     val matchedApps: List<AppItem> = emptyList(),
     val matchedFiles: List<FileItem> = emptyList(),
     val matchedMedia: List<MediaItem> = emptyList(),
@@ -66,16 +71,23 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val settingsRepo = SettingsRepository(application)
     private val appRepo = AppRepository.getInstance(application)
+    private val launchHistoryRepo = LaunchHistoryRepository.getInstance(application)
     private val fxRepo = FxRateRepository(application)
     private val contactRepo = ContactRepository.getInstance(application)
-    private val quickNoteRepo = QuickNoteRepository(application)
+    private val quickNoteRepo = QuickNoteRepository.getInstance(application)
     val fileMediaRepo = FileMediaRepository.getInstance(application)
 
     private var refreshJob: Job? = null
     private var lazySearchJob: Job? = null
     private var contactSearchJob: Job? = null
     private var autoLaunchJob: Job? = null
+    private var localIpJob: Job? = null
     private var toastJob: Job? = null
+
+    private val secureRng = SecureRandom()
+    private var activeToolQueryKey: String? = null
+    private var activeToolSeed: Long = secureRng.nextLong()
+    private var cachedLocalIp: String? = null
 
     private val _autoLaunchEvents = MutableSharedFlow<AppItem>(extraBufferCapacity = 1)
     val autoLaunchEvents: SharedFlow<AppItem> = _autoLaunchEvents.asSharedFlow()
@@ -87,6 +99,9 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<SpotLightUiState>
 
     init {
+        launchHistoryRepo.warmUp()
+        quickNoteRepo.warmUp()
+
         val (cachedRates, cachedLive) = fxRepo.getCachedRates()
         fxRates = cachedRates
         fxLive = cachedLive
@@ -98,6 +113,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             SpotLightUiState(
                 settings = initialSettings,
                 allApps = cachedApps,
+                recentApps = buildRecentApps(cachedApps, initialSettings.showRecentApps),
                 savedNotes = quickNoteRepo.notes.value,
                 fxRatesLive = cachedLive,
                 hasAllFilesAccess = fileMediaRepo.hasAllFilesAccess(),
@@ -119,8 +135,20 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     current.copy(
                         allApps = loaded,
+                        recentApps = buildRecentApps(loaded, current.settings.showRecentApps),
                         matchedApps = matched,
                     )
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            launchHistoryRepo.records.collect {
+                val frecency = withContext(Dispatchers.Default) { launchHistoryRepo.frecencyMap() }
+                appRepo.applyLaunchHistory(frecency)
+                _uiState.update { current ->
+                    val recents = buildRecentApps(current.allApps, current.settings.showRecentApps)
+                    if (recents == current.recentApps) current else current.copy(recentApps = recents)
                 }
             }
         }
@@ -136,6 +164,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                     current.copy(
                         settings = next,
                         activeScope = validScope,
+                        recentApps = buildRecentApps(current.allApps, next.showRecentApps),
                         matchedContacts = if (next.contactsEnabled) current.matchedContacts else emptyList(),
                         clipboardSuggestion = if (next.clipboardSuggestionsEnabled) current.clipboardSuggestion else null,
                     )
@@ -149,7 +178,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Background FX sync (non-blocking, silently keeps cached/ref rates on offline)
+        // Background FX sync (non-blocking, silently keeps cached/ref rates when offline)
         viewModelScope.launch {
             fxRepo.refreshIfStale()?.let { (updated, isLive) ->
                 fxRates = updated
@@ -179,6 +208,14 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 launch(Dispatchers.IO) { contactRepo.warmUp() }
             }
 
+            val prev = _uiState.value
+            if (filesOk != prev.hasAllFilesAccess || mediaOk != prev.hasMediaPermission) {
+                fileMediaRepo.invalidateQueryCaches()
+            }
+            if (!contactsOk && contactRepo.hasCachedContacts()) {
+                contactRepo.invalidateCache()
+            }
+
             _uiState.update { current ->
                 val appsUnchanged = loaded === current.allApps
                 val permsUnchanged = filesOk == current.hasAllFilesAccess &&
@@ -194,6 +231,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 current.copy(
                     allApps = loaded,
+                    recentApps = buildRecentApps(loaded, current.settings.showRecentApps),
                     matchedApps = matched,
                     hasAllFilesAccess = filesOk,
                     hasMediaPermission = mediaOk,
@@ -207,6 +245,8 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         lazySearchJob?.cancel()
         contactSearchJob?.cancel()
         autoLaunchJob?.cancel()
+        localIpJob?.cancel()
+        activeToolQueryKey = null
         _uiState.update {
             it.copy(
                 query = "",
@@ -230,9 +270,20 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         lazySearchJob?.cancel()
         contactSearchJob?.cancel()
         autoLaunchJob?.cancel()
+        localIpJob?.cancel()
 
         val snapshot = _uiState.value
         val trimmed = newQuery.trim()
+        val normalizedToolKey = trimmed.lowercase(Locale.US)
+        if (SmartAnswerEngine.isQuickToolQuery(trimmed)) {
+            if (activeToolQueryKey != normalizedToolKey) {
+                activeToolQueryKey = normalizedToolKey
+                activeToolSeed = secureRng.nextLong()
+            }
+        } else {
+            activeToolQueryKey = null
+        }
+
         val searchResult = AppSearchEngine.searchAppsWithAutoCandidate(snapshot.allApps, newQuery, limit = 8)
         val contactsEligible = trimmed.length >= 2 && snapshot.settings.contactsEnabled && snapshot.hasContactsPermission
         val cachedContactHits = if (contactsEligible && contactRepo.hasCachedContacts()) {
@@ -257,14 +308,20 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
 
+        if (SmartAnswerEngine.isLocalIpQuery(trimmed)) {
+            refreshLocalIpForQuery(newQuery)
+        }
+
         val current = _uiState.value
+        var pendingContactsJob: Job? = null
         if (contactsEligible && !contactRepo.hasCachedContacts()) {
-            contactSearchJob = viewModelScope.launch {
+            pendingContactsJob = viewModelScope.launch {
                 val contacts = contactRepo.searchContacts(trimmed, limit = 3)
                 if (_uiState.value.query.trim() == trimmed) {
                     _uiState.update { it.copy(matchedContacts = contacts) }
                 }
             }
+            contactSearchJob = pendingContactsJob
         }
 
         if (isTypingForward &&
@@ -276,8 +333,10 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         ) {
             val candidate = searchResult.autoLaunchCandidate
             if (candidate != null) {
+                val debounceMs = if (searchResult.autoLaunchIsExact) AUTO_LAUNCH_EXACT_MS else AUTO_LAUNCH_PREFIX_MS
                 autoLaunchJob = viewModelScope.launch {
-                    delay(150L)
+                    delay(debounceMs)
+                    pendingContactsJob?.join()
                     val latest = _uiState.value
                     if (latest.query == newQuery &&
                         latest.settings.autoOpenSingleApp &&
@@ -321,15 +380,45 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         lazySearchJob = viewModelScope.launch {
             if (scope == SearchScope.FILES) {
                 val files = fileMediaRepo.searchFiles(query)
-                _uiState.update {
-                    it.copy(matchedFiles = files, isLoadingLazyScope = false)
+                _uiState.update { latest ->
+                    if (latest.query.trim() != query || latest.activeScope != SearchScope.FILES) {
+                        latest
+                    } else {
+                        latest.copy(matchedFiles = files, isLoadingLazyScope = false)
+                    }
                 }
             } else {
                 val media = fileMediaRepo.searchMedia(query)
-                _uiState.update {
-                    it.copy(matchedMedia = media, isLoadingLazyScope = false)
+                _uiState.update { latest ->
+                    if (latest.query.trim() != query || latest.activeScope != SearchScope.MEDIA) {
+                        latest
+                    } else {
+                        latest.copy(matchedMedia = media, isLoadingLazyScope = false)
+                    }
                 }
             }
+        }
+    }
+
+    fun recordAppLaunch(app: AppItem) {
+        launchHistoryRepo.recordLaunch(app.stableKey)
+    }
+
+    fun clearRecentApps() {
+        launchHistoryRepo.clearHistory()
+        showToast("Cleared recent apps")
+    }
+
+    fun regenerateQuickTool() {
+        val current = _uiState.value
+        if (SmartAnswerEngine.isLocalIpQuery(current.query)) {
+            refreshLocalIpForQuery(current.query)
+            return
+        }
+        activeToolSeed = secureRng.nextLong()
+        _uiState.update { latest ->
+            val smart = evaluateSmart(latest.query, latest.tipSplitDivisor, latest.currencySwapped, latest.torchEnabled)
+            latest.copy(smartAnswer = smart)
         }
     }
 
@@ -359,6 +448,7 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setTorchEnabled(enabled: Boolean) {
         _uiState.update { current ->
+            if (current.torchEnabled == enabled) return@update current
             val smart = evaluateSmart(current.query, current.tipSplitDivisor, current.currencySwapped, enabled)
             current.copy(torchEnabled = enabled, smartAnswer = smart)
         }
@@ -401,6 +491,30 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun refreshLocalIpForQuery(expectedQuery: String) {
+        localIpJob?.cancel()
+        localIpJob = viewModelScope.launch {
+            val ip = withContext(Dispatchers.IO) { ShortcutLauncher.readLocalIpv4Address() }
+            cachedLocalIp = ip
+            _uiState.update { latest ->
+                if (latest.query != expectedQuery) {
+                    latest
+                } else {
+                    val smart = evaluateSmart(latest.query, latest.tipSplitDivisor, latest.currencySwapped, latest.torchEnabled)
+                    latest.copy(smartAnswer = smart)
+                }
+            }
+        }
+    }
+
+    private fun buildRecentApps(allApps: List<AppItem>, enabled: Boolean): List<AppItem> {
+        if (!enabled || allApps.isEmpty()) return emptyList()
+        val recentKeys = launchHistoryRepo.recentStableKeys(limit = MAX_RECENT_APPS)
+        if (recentKeys.isEmpty()) return emptyList()
+        val byKey = allApps.associateBy { it.stableKey }
+        return recentKeys.mapNotNull { byKey[it] }
+    }
+
     private fun evaluateSmart(
         query: String,
         tipSplitDivisor: Int,
@@ -413,6 +527,8 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         rates = fxRates,
         ratesLive = fxLive,
         torchEnabled = torchEnabled,
+        localIp = cachedLocalIp,
+        randomSeed = activeToolSeed,
     )
 
     // Settings mutations
@@ -431,8 +547,15 @@ class SpotLightViewModel(application: Application) : AndroidViewModel(applicatio
         settingsRepo.update { it.copy(autoOpenSingleApp = enabled) }
         if (!enabled) autoLaunchJob?.cancel()
     }
+    fun setShowRecentApps(enabled: Boolean) = settingsRepo.update { it.copy(showRecentApps = enabled) }
     fun setAiProvider(provider: AiProvider) = settingsRepo.update { it.copy(aiProvider = provider) }
     fun setSearchProvider(provider: SearchProvider) = settingsRepo.update { it.copy(searchProvider = provider) }
     fun setShowLensShortcut(show: Boolean) = settingsRepo.update { it.copy(showLensShortcut = show) }
     fun setShowSongShortcut(show: Boolean) = settingsRepo.update { it.copy(showSongShortcut = show) }
+
+    companion object {
+        private const val MAX_RECENT_APPS = 8
+        private const val AUTO_LAUNCH_EXACT_MS = 180L
+        private const val AUTO_LAUNCH_PREFIX_MS = 280L
+    }
 }
