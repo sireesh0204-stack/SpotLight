@@ -8,11 +8,11 @@
     android:minHeight="48dp"
     android:orientation="horizontal"
     android:paddingStart="12dp"
-    android:paddingEnd="16dp">
+    android:paddingEnd="14dp">
 
     <ImageView
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
         android:contentDescription="@string/app_name"
         android:scaleType="fitCenter"
         android:src="@mipmap/ic_launcher_round" />
@@ -20,13 +20,13 @@
     <TextView
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginStart="11dp"
+        android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Search apps, time, currency..."
-        android:textColor="#B8CBD5E1"
+        android:text="Search apps, math, time…"
+        android:textColor="#C8D4E6"
         android:textSize="15sp" />
 
     <ImageView
@@ -34,5 +34,5 @@
         android:layout_height="20dp"
         android:contentDescription="@string/app_name"
         android:src="@drawable/ic_tile_search"
-        android:tint="#E2E8F0" />
+        android:tint="#7BB2FF" />
 </LinearLayout>

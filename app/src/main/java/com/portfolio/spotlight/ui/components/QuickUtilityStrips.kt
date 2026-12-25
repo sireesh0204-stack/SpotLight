@@ -29,7 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.portfolio.spotlight.model.ClipboardKind
@@ -62,7 +62,7 @@ fun ContactQuickStrip(
                 .padding(horizontal = SpotLightSpacing.md, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            contacts.forEach { contact ->
+            contacts.forEachIndexed { idx, contact ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -71,13 +71,14 @@ fun ContactQuickStrip(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Brush.verticalGradient(listOf(skin.swatchHighlight, skin.swatchCore))),
+                            .background(Brush.verticalGradient(listOf(skin.swatchHighlight, skin.swatchCore)))
+                            .border(0.6.dp, skin.rimTopLeft.copy(alpha = 0.5f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = contact.name.take(1).uppercase(),
                             style = SpotLightTypography.buttonLabel,
-                            color = skin.activePillInk,
+                            color = skin.monogramInk,
                         )
                     }
 
@@ -106,7 +107,7 @@ fun ContactQuickStrip(
                         onClick = { onCall(contact) },
                         contentDescription = "Call ${contact.name}",
                         highlighted = true,
-                        size = 36.dp,
+                        size = 38.dp,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Call,
@@ -119,12 +120,12 @@ fun ContactQuickStrip(
                     ActionOrbButton(
                         onClick = { onWhatsApp(contact) },
                         contentDescription = "WhatsApp ${contact.name}",
-                        size = 36.dp,
+                        size = 38.dp,
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Chat,
                             contentDescription = null,
-                            tint = Color(0xFF25D366),
+                            tint = skin.iconBrandPositive,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -132,7 +133,7 @@ fun ContactQuickStrip(
                     ActionOrbButton(
                         onClick = { onSms(contact) },
                         contentDescription = "SMS ${contact.name}",
-                        size = 36.dp,
+                        size = 38.dp,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Sms,
@@ -141,6 +142,15 @@ fun ContactQuickStrip(
                             modifier = Modifier.size(16.dp),
                         )
                     }
+                }
+
+                if (idx < contacts.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.6.dp)
+                            .background(skin.divider),
+                    )
                 }
             }
         }
@@ -156,7 +166,7 @@ fun ClipboardQuickChip(
 ) {
     val skin = LocalSpotLightSkin.current
     val (icon, actionText) = when (suggestion.kind) {
-        ClipboardKind.URL -> Icons.Rounded.Link to "Open link"
+        ClipboardKind.URL -> Icons.Rounded.Link to "Open"
         ClipboardKind.PHONE -> Icons.Rounded.Call to "Call"
         ClipboardKind.TEXT -> Icons.Rounded.AutoAwesome to "Ask AI"
     }
@@ -164,18 +174,18 @@ fun ClipboardQuickChip(
     LiquidGlassPill(
         modifier = modifier
             .fillMaxWidth()
-            .tactilePress { onAction(suggestion) },
+            .tactilePress(role = Role.Button) { onAction(suggestion) },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                .padding(start = 13.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Rounded.ContentPaste,
                 contentDescription = null,
-                tint = skin.textSecondary,
+                tint = skin.accent,
                 modifier = Modifier.size(15.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -192,8 +202,8 @@ fun ClipboardQuickChip(
                 modifier = Modifier
                     .clip(RoundedCornerShape(SpotLightRadii.pill))
                     .background(skin.activePillStart)
-                    .border(0.5.dp, skin.rimTopLeft, RoundedCornerShape(SpotLightRadii.pill))
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                    .border(0.6.dp, skin.rimTopLeft, RoundedCornerShape(SpotLightRadii.pill))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -210,11 +220,11 @@ fun ClipboardQuickChip(
                     )
                 }
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(5.dp))
             ActionOrbButton(
                 onClick = onDismiss,
                 contentDescription = "Dismiss clipboard",
-                size = 28.dp,
+                size = 32.dp,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,

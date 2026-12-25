@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -41,7 +46,7 @@ import com.portfolio.spotlight.ui.theme.SpotLightTypography
 
 /**
  * Frameless 4-column icon-over-label app grid inside a single unified liquid glass panel.
- * Avoids nested boxes so real app icons bring the only vibrant color.
+ * Real app icons bring the primary color; subtle edge rims keep dark icons crisp on smoked glass.
  */
 @Composable
 fun FramelessAppGridPanel(
@@ -75,8 +80,9 @@ fun FramelessAppGridPanel(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(SpotLightRadii.pill))
-                            .background(skin.keyFill)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .background(skin.nestedSurface)
+                            .border(0.5.dp, skin.divider, RoundedCornerShape(SpotLightRadii.pill))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
                     ) {
                         Text(
                             text = badgeText,
@@ -93,12 +99,13 @@ fun FramelessAppGridPanel(
             rows.forEachIndexed { rowIndex, rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    rowItems.forEach { app ->
+                    rowItems.forEachIndexed { colIndex, app ->
                         FramelessAppTile(
                             app = app,
                             iconSize = 48.dp,
+                            isTopMatch = rowIndex == 0 && colIndex == 0,
                             onClick = { onAppClick(app) },
                             modifier = Modifier.weight(1f),
                         )
@@ -121,57 +128,89 @@ fun FramelessAppTile(
     iconSize: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isTopMatch: Boolean = false,
 ) {
     val skin = LocalSpotLightSkin.current
+    val iconShape = RoundedCornerShape(SpotLightRadii.icon)
+    val edgeRimColor = if (skin.isLight) {
+        skin.outerShadowRim
+    } else {
+        Color.White.copy(alpha = 0.17f)
+    }
+
     Column(
         modifier = modifier
-            .tactilePress(onClick = onClick)
+            .tactilePress(role = Role.Button, onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (app.icon != null) {
-            Image(
-                bitmap = app.icon,
-                contentDescription = app.label,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(iconSize)
-                    .clip(RoundedCornerShape(SpotLightRadii.icon)),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(iconSize)
-                    .clip(RoundedCornerShape(SpotLightRadii.icon))
-                    .background(
-                        Brush.verticalGradient(listOf(skin.swatchHighlight, skin.swatchCore))
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = app.label.take(1).uppercase(),
-                    style = SpotLightTypography.sheetTitle,
-                    color = skin.activePillInk,
+        Box(
+            modifier = if (isTopMatch) {
+                Modifier
+                    .clip(RoundedCornerShape(SpotLightRadii.icon + 3.dp))
+                    .background(skin.accentMuted.copy(alpha = if (skin.isLight) 0.14f else 0.18f))
+                    .border(
+                        width = 1.25.dp,
+                        color = skin.accent.copy(alpha = if (skin.isLight) 0.58f else 0.52f),
+                        shape = RoundedCornerShape(SpotLightRadii.icon + 3.dp),
+                    )
+                    .padding(2.dp)
+            } else {
+                Modifier.padding(2.dp)
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (app.icon != null) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .clip(iconShape)
+                        .border(width = 0.6.dp, color = edgeRimColor, shape = iconShape),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(iconSize)
+                        .clip(iconShape)
+                        .background(
+                            Brush.verticalGradient(listOf(skin.swatchHighlight, skin.swatchCore))
+                        )
+                        .border(width = 0.6.dp, color = edgeRimColor, shape = iconShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = app.label.take(1).uppercase(),
+                        style = SpotLightTypography.sheetTitle,
+                        color = skin.monogramInk,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(5.dp))
         Text(
             text = app.label,
-            style = SpotLightTypography.iconLabel,
+            style = if (isTopMatch) {
+                SpotLightTypography.iconLabel.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                SpotLightTypography.iconLabel
+            },
             color = skin.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 3.dp),
+                .padding(horizontal = 2.dp),
         )
     }
 }
 
 /**
- * Single-row Compact Island ribbon: up to 4 frameless apps + hairline divider + 2 circular orbs.
+ * Single-row Compact Island ribbon: up to 4 left-anchored frameless apps + hairline divider + 2 circular orbs.
+ * Trailing spacers keep 1–2 matched apps anchored predictably on the left instead of stretching across the row.
  */
 @Composable
 fun CompactIslandAppRibbon(
@@ -183,18 +222,18 @@ fun CompactIslandAppRibbon(
     val skin = LocalSpotLightSkin.current
     LiquidGlassContainer(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(26.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val visible = apps.take(4)
@@ -203,33 +242,108 @@ fun CompactIslandAppRibbon(
                         text = "No matching apps",
                         style = SpotLightTypography.bodyTitle,
                         color = skin.textMuted,
+                        modifier = Modifier.padding(start = 6.dp),
                     )
                 } else {
-                    visible.forEach { app ->
+                    visible.forEachIndexed { idx, app ->
                         FramelessAppTile(
                             app = app,
                             iconSize = 40.dp,
+                            isTopMatch = idx == 0,
                             onClick = { onAppClick(app) },
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    repeat(4 - visible.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .width(1.dp)
                     .height(36.dp)
                     .background(skin.divider),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 trailingOrbs()
+            }
+        }
+    }
+}
+
+/**
+ * Ultra-clean single-row Recent Apps strip shown when idle ONLY if the user has launched apps via SpotLight.
+ * Leading history glyph + hairline divider keeps chrome minimal with zero verbose header text.
+ */
+@Composable
+fun RecentAppsRibbon(
+    apps: List<AppItem>,
+    onAppClick: (AppItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (apps.isEmpty()) return
+    val skin = LocalSpotLightSkin.current
+    val visible = apps.take(4)
+
+    LiquidGlassContainer(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        sheenStrength = if (skin.isLight) 0.34f else 0.20f,
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(skin.nestedSurface),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = "Recent apps",
+                    tint = skin.textMuted,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(32.dp)
+                    .background(skin.divider),
+            )
+            Spacer(Modifier.width(8.dp))
+
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                visible.forEach { app ->
+                    FramelessAppTile(
+                        app = app,
+                        iconSize = 38.dp,
+                        onClick = { onAppClick(app) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(4 - visible.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
         }
     }
@@ -247,11 +361,18 @@ fun ActionOrbButton(
     val bgBrush = remember(highlighted, skin) {
         if (highlighted) {
             Brush.verticalGradient(listOf(skin.activePillStart, skin.activePillEnd))
+        } else if (skin.isLight) {
+            Brush.verticalGradient(
+                listOf(
+                    skin.nestedSurface.copy(alpha = 0.14f),
+                    skin.nestedSurface.copy(alpha = 0.20f),
+                )
+            )
         } else {
             Brush.verticalGradient(
                 listOf(
-                    skin.glassStart.copy(alpha = 0.72f),
-                    skin.glassEnd.copy(alpha = 0.84f),
+                    skin.nestedSurface.copy(alpha = 0.18f),
+                    skin.surfaceEnd.copy(alpha = 0.72f),
                 )
             )
         }
@@ -260,8 +381,17 @@ fun ActionOrbButton(
         if (highlighted) {
             Brush.linearGradient(
                 colors = listOf(
-                    skin.rimTopLeft,
+                    if (skin.isLight) Color(0x4DFFFFFF) else Color(0xCCFFFFFF),
                     skin.rimBottomRight.copy(alpha = 0.45f),
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+            )
+        } else if (skin.isLight) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color(0xD9FFFFFF),
+                    skin.outerShadowRim,
                 ),
                 start = Offset.Zero,
                 end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
@@ -269,7 +399,7 @@ fun ActionOrbButton(
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    skin.rimTopLeft.copy(alpha = 0.34f),
+                    skin.rimTopLeft.copy(alpha = 0.42f),
                     skin.rimBottomRight,
                 ),
                 start = Offset.Zero,
