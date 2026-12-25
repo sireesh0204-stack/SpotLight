@@ -36,6 +36,7 @@ object SmartAnswerEngine {
 
     private val tipPattern1 = Regex("""^(\d+(?:\.\d+)?)\s*%\s*tip\s+(?:on\s+)?[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$""", RegexOption.IGNORE_CASE)
     private val tipPattern2 = Regex("""^tip\s+(\d+(?:\.\d+)?)\s*%\s*(?:on\s+)?[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$""", RegexOption.IGNORE_CASE)
+    private val tipPattern3 = Regex("""^tip\s+(?:on\s+)?[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*%?$""", RegexOption.IGNORE_CASE)
     private val pctOfPattern = Regex("""^(\d+(?:\.\d+)?)\s*%\s+of\s+[\$₹€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$""", RegexOption.IGNORE_CASE)
     private val conversionPattern = Regex("""^(-?\d+(?:,\d{3})*(?:\.\d+)?)\s*([a-zA-Z°/\$₹€£¥₩฿₱₫₪0-9]{1,14})\s+(?:to|in)\s+([a-zA-Z°/\$₹€£¥₩฿₱₫₪0-9]{1,14})$""", RegexOption.IGNORE_CASE)
     private val heightQuotePattern = Regex("""^(\d)'\s*(\d{1,2})(?:\"|'')?(?:\s+(?:to|in)\s+(?:cm|m|meters?))?$""", RegexOption.IGNORE_CASE)
@@ -1408,7 +1409,7 @@ object SmartAnswerEngine {
         val localAbbr = localZdt.format(zoneAbbrFmt)
         val localClock = SmartAnswer.CityClock(
             code = localAbbr,
-            city = "Local",
+            city = "Local Time",
             timeText = localTimeCombined,
             offsetText = localZdt.format(dateFmt),
             isLocal = true,
@@ -1440,9 +1441,15 @@ object SmartAnswerEngine {
     }
 
     private fun parseTip(query: String, splitCount: Int): SmartAnswer.TipSplitAnswer? {
-        val match = tipPattern1.matchEntire(query) ?: tipPattern2.matchEntire(query) ?: return null
-        val pct = match.groupValues[1].toDoubleOrNull() ?: return null
-        val amount = stripThousands(match.groupValues[2]).toDoubleOrNull() ?: return null
+        val pctFirst = tipPattern1.matchEntire(query) ?: tipPattern2.matchEntire(query)
+        if (pctFirst != null) {
+            val pct = pctFirst.groupValues[1].toDoubleOrNull() ?: return null
+            val amount = stripThousands(pctFirst.groupValues[2]).toDoubleOrNull() ?: return null
+            return buildTipAnswer(amount, pct, splitCount)
+        }
+        val amtFirst = tipPattern3.matchEntire(query) ?: return null
+        val amount = stripThousands(amtFirst.groupValues[1]).toDoubleOrNull() ?: return null
+        val pct = amtFirst.groupValues[2].toDoubleOrNull() ?: return null
         return buildTipAnswer(amount, pct, splitCount)
     }
 
@@ -1708,9 +1715,14 @@ object SmartAnswerEngine {
         val fmt12 = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val fmt24 = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
         val zoneAbbr = targetZdt.format(DateTimeFormatter.ofPattern("zzz", Locale.US))
-        val dayShort = targetZdt.format(DateTimeFormatter.ofPattern("EEE", Locale.US))
         val offsetDiffMinutes = (targetZdt.offset.totalSeconds - localZdt.offset.totalSeconds) / 60
         val offsetText = formatOffsetDiff(offsetDiffMinutes)
+        val dayDiff = ChronoUnit.DAYS.between(localZdt.toLocalDate(), targetZdt.toLocalDate())
+        val dayDeltaSuffix = when {
+            dayDiff > 0L -> " · +${dayDiff}d"
+            dayDiff < 0L -> " · ${dayDiff}d"
+            else -> ""
+        }
         val time12 = targetZdt.format(fmt12)
         val time24 = targetZdt.format(fmt24)
         val hero = "$time12 · $time24"
@@ -1718,7 +1730,7 @@ object SmartAnswerEngine {
             cityLabel = city.label,
             zoneId = city.zoneId,
             heroValue = hero,
-            subtitle = "${city.label} ($zoneAbbr) · $offsetText · $dayShort",
+            subtitle = "${city.label} · $zoneAbbr · $offsetText$dayDeltaSuffix",
             copyValue = "$time12 $zoneAbbr (${city.label})",
         )
     }

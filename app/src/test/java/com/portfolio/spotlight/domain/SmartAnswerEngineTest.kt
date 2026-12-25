@@ -82,6 +82,14 @@ class SmartAnswerEngineTest {
         val split3 = SmartAnswerEngine.evaluate("18% tip on 145", tipSplitDivisor = 3) as? SmartAnswer.TipSplitAnswer
         assertNotNull(split3)
         assertTrue(split3!!.subtitle.contains("57.03"))
+
+        // Amount-first tip phrases
+        for (phrase in listOf("tip 145 18%", "tip \$145 18", "tip on 145 18%")) {
+            val amtFirst = SmartAnswerEngine.evaluate(phrase, tipSplitDivisor = 2) as? SmartAnswer.TipSplitAnswer
+            assertNotNull("Expected TipSplitAnswer for '$phrase'", amtFirst)
+            assertEquals(26.10, amtFirst!!.tipAmount, 0.001)
+            assertEquals("$26.10", amtFirst.heroValue)
+        }
     }
 
     @Test
@@ -190,10 +198,12 @@ class SmartAnswerEngineTest {
         assertNotNull(timeBoard)
         assertEquals(5, timeBoard!!.clocks.size)
         assertTrue(timeBoard.clocks.first().isLocal)
-        assertEquals("Local", timeBoard.clocks.first().city)
+        assertEquals("Local Time", timeBoard.clocks.first().city)
+        assertEquals("IST", timeBoard.clocks.first().code)
         assertTrue(timeBoard.clocks.first().timeText.contains("6:28 PM"))
         assertTrue(timeBoard.clocks.first().timeText.contains("18:28"))
         assertFalse(timeBoard.clocks[1].isLocal)
+        assertEquals(listOf("New York", "London", "Dubai", "Tokyo"), timeBoard.clocks.drop(1).map { it.city })
 
         val clockBoard = SmartAnswerEngine.evaluate("clock", now = fixedNow, localZone = ist) as? SmartAnswer.WorldClockBoardAnswer
         assertNotNull(clockBoard)
@@ -206,8 +216,31 @@ class SmartAnswerEngineTest {
 
         val tokyo = SmartAnswerEngine.evaluate("tokyo time", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
         assertEquals("9:58 PM · 21:58", tokyo!!.heroValue)
-        assertTrue(tokyo.subtitle.contains("+3h 30m"))
-        assertTrue(tokyo.subtitle.contains("Tokyo"))
+        assertEquals("Tokyo · JST · +3h 30m", tokyo.subtitle)
+
+        // Same-day California subtitle stays concise with zero day suffix
+        val calSameDay = SmartAnswerEngine.evaluate(
+            "california time",
+            now = Instant.parse("2026-12-24T13:20:00Z"),
+            localZone = ist,
+        ) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("California · PST · -13h 30m", calSameDay?.subtitle)
+
+        // Cross-date California subtitle appends concise -1d delta
+        val calPrevDay = SmartAnswerEngine.evaluate(
+            "california time",
+            now = Instant.parse("2026-12-24T22:00:00Z"),
+            localZone = ist,
+        ) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("California · PST · -13h 30m · -1d", calPrevDay?.subtitle)
+
+        // Cross-date Tokyo from PST appends concise +1d delta
+        val tokyoNextDay = SmartAnswerEngine.evaluate(
+            "tokyo time",
+            now = Instant.parse("2026-12-24T16:00:00Z"),
+            localZone = ZoneId.of("America/Los_Angeles"),
+        ) as? SmartAnswer.WorldTimeAnswer
+        assertEquals("Tokyo · JST · +17h · +1d", tokyoNextDay?.subtitle)
 
         val est = SmartAnswerEngine.evaluate("est", now = fixedNow, localZone = ist) as? SmartAnswer.WorldTimeAnswer
         assertEquals("EST", est?.cityLabel)
