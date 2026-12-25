@@ -132,10 +132,28 @@ fun FramelessAppTile(
 ) {
     val skin = LocalSpotLightSkin.current
     val iconShape = RoundedCornerShape(SpotLightRadii.icon)
-    val edgeRimColor = if (skin.isLight) {
-        skin.outerShadowRim
-    } else {
-        Color.White.copy(alpha = 0.17f)
+    val fallbackRim = if (skin.isLight) skin.outerShadowRim else Color.White.copy(alpha = 0.16f)
+
+    // Shape-agnostic soft radial aura behind icons: highlights index 0 without boxing circular icons,
+    // and gently lifts dark app icons off smoked obsidian glass.
+    val auraBrush = remember(isTopMatch, skin.accent, skin.isLight) {
+        when {
+            isTopMatch -> Brush.radialGradient(
+                colors = listOf(
+                    skin.accent.copy(alpha = if (skin.isLight) 0.30f else 0.42f),
+                    skin.accent.copy(alpha = if (skin.isLight) 0.10f else 0.15f),
+                    Color.Transparent,
+                ),
+            )
+            !skin.isLight -> Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.11f),
+                    Color.White.copy(alpha = 0.03f),
+                    Color.Transparent,
+                ),
+            )
+            else -> null
+        }
     }
 
     Column(
@@ -145,19 +163,17 @@ fun FramelessAppTile(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = if (isTopMatch) {
-                Modifier
-                    .clip(RoundedCornerShape(SpotLightRadii.icon + 3.dp))
-                    .background(skin.accentMuted.copy(alpha = if (skin.isLight) 0.14f else 0.18f))
-                    .border(
-                        width = 1.25.dp,
-                        color = skin.accent.copy(alpha = if (skin.isLight) 0.58f else 0.52f),
-                        shape = RoundedCornerShape(SpotLightRadii.icon + 3.dp),
-                    )
-                    .padding(2.dp)
-            } else {
-                Modifier.padding(2.dp)
-            },
+            modifier = Modifier
+                .size(iconSize + 8.dp)
+                .then(
+                    if (auraBrush != null) {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(auraBrush)
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (app.icon != null) {
@@ -167,8 +183,7 @@ fun FramelessAppTile(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(iconSize)
-                        .clip(iconShape)
-                        .border(width = 0.6.dp, color = edgeRimColor, shape = iconShape),
+                        .clip(iconShape),
                 )
             } else {
                 Box(
@@ -178,7 +193,7 @@ fun FramelessAppTile(
                         .background(
                             Brush.verticalGradient(listOf(skin.swatchHighlight, skin.swatchCore))
                         )
-                        .border(width = 0.6.dp, color = edgeRimColor, shape = iconShape),
+                        .border(width = 0.6.dp, color = fallbackRim, shape = iconShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -189,7 +204,7 @@ fun FramelessAppTile(
                 }
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = app.label,
             style = if (isTopMatch) {

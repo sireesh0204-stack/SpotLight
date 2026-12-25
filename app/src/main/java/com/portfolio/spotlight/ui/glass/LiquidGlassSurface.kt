@@ -73,11 +73,12 @@ half4 main(float2 coord) {
 """
 
 /**
- * Deep-space jewel-toned Aurora AGSL backdrop (API 33+):
- * - Zero muddy yellow/red/green RGB mixing: strictly harmonious cobalt, cyan-teal, indigo, violet & orchid.
+ * Deep-space obsidian jewel Aurora AGSL backdrop (API 33+):
+ * - Anchored strictly in deep midnight obsidian (#050811 -> #080C18) for luxury Sapphire-grade contrast.
+ * - Tight squared Lorentzian falloffs separate 3 distinct drifting jewel clouds across the 9:20 viewport:
+ *   upper-left luminous cyan-teal, mid-right deep royal indigo-cobalt, and lower-left velvet violet-orchid.
  * - Zero sin/cos/exp/pow/branching per pixel: orbital positions & jewel colors are computed once per frame
- *   on CPU and fed as uniforms, slashing GPU/RenderThread fragment cost by ~80%.
- * - Dual focal lighting lifted into visible upper canvas (y~0.25) and above-IME island dock (y~0.57).
+ *   on CPU and fed as uniforms, preserving ~15-17ms frame times.
  */
 private const val AURORA_BACKDROP_AGSL = """
 uniform float2 uSize;
@@ -105,29 +106,25 @@ half4 main(float2 fragCoord) {
     float2 d2 = p - uOrb2;
     float2 d3 = p - uOrb3;
 
-    // Smooth rational Lorentzian falloff (zero exp/sqrt per pixel)
-    float w1 = 1.0 / (1.0 + dot(d1, d1) * 5.2);
-    float w2 = 1.0 / (1.0 + dot(d2, d2) * 5.8);
-    float w3 = 1.0 / (1.0 + dot(d3, d3) * 4.8);
+    // Tight squared rational falloff: crisp dark obsidian voids + distinct non-overlapping jewel clouds
+    float q1 = 1.0 / (1.0 + dot(d1, d1) * 12.5);
+    float w1 = q1 * q1;
+    float q2 = 1.0 / (1.0 + dot(d2, d2) * 13.5);
+    float w2 = q2 * q2;
+    float q3 = 1.0 / (1.0 + dot(d3, d3) * 11.5);
+    float w3 = q3 * q3;
 
-    // Subtle deep-space obsidian base (#060913 -> #090D1A)
-    half3 baseCol = mix(half3(0.024, 0.035, 0.075), half3(0.035, 0.051, 0.102), half(uv.y));
+    // Deep midnight obsidian canvas (#050811 -> #080C18)
+    half3 baseCol = mix(half3(0.020, 0.031, 0.067), half3(0.031, 0.047, 0.094), half(uv.y));
 
-    half3 glow = half3(uCol1) * half(w1 * 0.44)
-               + half3(uCol2) * half(w2 * 0.34)
-               + half3(uCol3) * half(w3 * (0.36 + 0.12 * uBoost));
-
-    // Gentle top-stage + above-IME focal lift so upper canvas feels luminous and intentional
-    float upperDist = uv.y - 0.25;
-    float dockDist = uv.y - 0.58;
-    float lift = 0.84 + 0.20 / (1.0 + upperDist * upperDist * 14.0)
-                      + (0.14 + 0.08 * uBoost) / (1.0 + dockDist * dockDist * 18.0);
-
-    half3 col = baseCol + glow * half(lift);
+    half3 col = baseCol
+              + half3(uCol1) * half(w1 * 0.25)
+              + half3(uCol2) * half(w2 * 0.27)
+              + half3(uCol3) * half(w3 * (0.29 + 0.07 * uBoost));
 
     // Fine anti-banded film grain across the obsidian canvas
     float grain = fastGrain(floor(fragCoord * 0.75)) - 0.5;
-    col += half3(grain) * half(0.022);
+    col += half3(grain) * half(0.020);
 
     return half4(clamp(col, 0.0, 1.0), 1.0);
 }
@@ -203,34 +200,34 @@ private fun Modifier.agslAuroraBackdrop(
                 val boost = focusBoostProvider().coerceIn(0f, 1f)
 
                 // Jewel harmonics computed ONCE per frame (zero trig/branching in GPU shader!)
-                val w1 = 0.5f + 0.5f * sin(t * 0.42f)
-                val w2 = 0.5f + 0.5f * cos(t * 0.34f + 1.4f)
-                val w3 = 0.5f + 0.5f * sin(t * 0.30f + 2.8f)
+                val w1 = 0.5f + 0.5f * sin(t * 0.52f)
+                val w2 = 0.5f + 0.5f * cos(t * 0.44f + 1.4f)
+                val w3 = 0.5f + 0.5f * sin(t * 0.48f + 2.8f)
 
-                // Orb 1: Deep Cobalt (#1A45B8) <-> Electric Sapphire (#2D6CF0)
-                val r1 = lerpF(0.102f, 0.176f, w1)
-                val g1 = lerpF(0.271f, 0.424f, w1)
-                val b1 = lerpF(0.722f, 0.941f, w1)
+                // Orb 1 (Upper-left zenith): Luminous Deep Cyan-Teal (#0F94A8 <-> #147BB0)
+                val r1 = lerpF(0.059f, 0.078f, w1)
+                val g1 = lerpF(0.580f, 0.482f, w1)
+                val b1 = lerpF(0.659f, 0.690f, w1)
 
-                // Orb 2: Cyan-Teal (#0F6E8C) <-> Royal Indigo (#4236B8)
-                val r2 = lerpF(0.059f, 0.259f, w2)
-                val g2 = lerpF(0.431f, 0.212f, w2)
-                val b2 = lerpF(0.549f, 0.722f, w2)
+                // Orb 2 (Mid-right diagonal): Deep Royal Indigo-Cobalt (#2446B8 <-> #3852D4)
+                val r2 = lerpF(0.141f, 0.220f, w2)
+                val g2 = lerpF(0.275f, 0.322f, w2)
+                val b2 = lerpF(0.722f, 0.831f, w2)
 
-                // Orb 3: Royal Violet (#4A2090) <-> Soft Orchid (#6E268A)
-                val r3 = lerpF(0.290f, 0.431f, w3)
-                val g3 = lerpF(0.125f, 0.149f, w3)
-                val b3 = lerpF(0.565f, 0.541f, w3)
+                // Orb 3 (Lower-left / dock halo): Rich Velvet Violet-Orchid (#7C30A8 <-> #943492)
+                val r3 = lerpF(0.486f, 0.580f, w3)
+                val g3 = lerpF(0.188f, 0.204f, w3)
+                val b3 = lerpF(0.659f, 0.573f, w3)
 
-                // Dual-stage orbital centers: upper idle stage (y~0.23..0.34) + above-IME dock (y~0.54..0.62)
-                val x1 = aspect * 0.34f * sin(t * 0.36f)
-                val y1 = 0.23f + 0.08f * cos(t * 0.44f)
+                // Three separated, visibly drifting clouds across the 9:20 viewport over deep obsidian
+                val x1 = aspect * (-0.34f + 0.34f * sin(t * 0.62f))
+                val y1 = 0.16f + 0.07f * cos(t * 0.50f)
 
-                val x2 = aspect * 0.38f * cos(t * 0.28f + 1.7f)
-                val y2 = 0.36f + 0.09f * sin(t * 0.38f + 0.9f)
+                val x2 = aspect * (0.36f + 0.28f * cos(t * 0.54f + 1.3f))
+                val y2 = 0.34f + 0.08f * sin(t * 0.46f + 0.8f)
 
-                val x3 = aspect * 0.30f * sin(t * 0.31f + 3.5f)
-                val y3 = 0.57f + 0.06f * cos(t * 0.40f + 2.1f)
+                val x3 = aspect * (-0.26f + 0.38f * sin(t * 0.58f + 2.8f))
+                val y3 = 0.54f + 0.06f * cos(t * 0.48f + 2.1f)
 
                 shader.setFloatUniform("uOrb1", x1, y1)
                 shader.setFloatUniform("uOrb2", x2, y2)
@@ -242,39 +239,39 @@ private fun Modifier.agslAuroraBackdrop(
 
                 drawRect(brush = brush)
             } catch (_: Throwable) {
-                drawRect(color = Color(0xFF070A12))
+                drawRect(color = Color(0xFF050811))
             }
         } else {
-            drawRect(color = Color(0xFF070A12))
+            drawRect(color = Color(0xFF050811))
         }
     }
 }
 
 /**
  * Zero-allocation API 31–32 Aurora fallback:
- * Pre-allocates unit RadialGradients and updates only Matrix transforms during draw.
+ * Mirrors the deep-obsidian (#050811) + 3 separated jewel clouds using Matrix transforms only.
  */
 private fun Modifier.fallbackAuroraBackdrop(
     timeProvider: () -> Float,
     focusBoostProvider: () -> Float,
 ): Modifier = drawWithCache {
-    val baseColor = android.graphics.Color.rgb(7, 10, 18)
-    val stops = floatArrayOf(0f, 0.55f, 1f)
+    val baseColor = android.graphics.Color.rgb(5, 8, 17)
+    val stops = floatArrayOf(0f, 0.46f, 1f)
     val g1 = RadialGradient(
         0f, 0f, 1f,
-        intArrayOf(0x662256D8, 0x261B42A8, 0x001B42A8),
+        intArrayOf(0x420F94A8, 0x180F94A8, 0x000F94A8),
         stops,
         Shader.TileMode.CLAMP,
     )
     val g2 = RadialGradient(
         0f, 0f, 1f,
-        intArrayOf(0x5211728F, 0x1F105A75, 0x00105A75),
+        intArrayOf(0x462446B8, 0x1A2446B8, 0x002446B8),
         stops,
         Shader.TileMode.CLAMP,
     )
     val g3 = RadialGradient(
         0f, 0f, 1f,
-        intArrayOf(0x5952249B, 0x223E1B78, 0x003E1B78),
+        intArrayOf(0x4A8430A0, 0x1C8430A0, 0x008430A0),
         stops,
         Shader.TileMode.CLAMP,
     )
@@ -290,27 +287,27 @@ private fun Modifier.fallbackAuroraBackdrop(
         val h = size.height
         val t = timeProvider()
         val boost = focusBoostProvider().coerceIn(0f, 1f)
-        val radius = max(w, h) * 0.56f
+        val radius = max(w, h) * 0.36f
         val nc = drawContext.canvas.nativeCanvas
         nc.drawColor(baseColor)
 
-        val cx1 = w * (0.50f + 0.28f * sin(t * 0.36f))
-        val cy1 = h * (0.24f + 0.08f * cos(t * 0.44f))
+        val cx1 = w * (0.26f + 0.24f * sin(t * 0.62f))
+        val cy1 = h * (0.16f + 0.07f * cos(t * 0.50f))
         m1.setScale(radius, radius)
         m1.postTranslate(cx1, cy1)
         g1.setLocalMatrix(m1)
         nc.drawCircle(cx1, cy1, radius, p1)
 
-        val cx2 = w * (0.50f + 0.30f * cos(t * 0.28f + 1.7f))
-        val cy2 = h * (0.37f + 0.08f * sin(t * 0.38f + 0.9f))
-        m2.setScale(radius * 0.92f, radius * 0.92f)
+        val cx2 = w * (0.78f + 0.20f * cos(t * 0.54f + 1.3f))
+        val cy2 = h * (0.34f + 0.08f * sin(t * 0.46f + 0.8f))
+        m2.setScale(radius * 0.96f, radius * 0.96f)
         m2.postTranslate(cx2, cy2)
         g2.setLocalMatrix(m2)
-        nc.drawCircle(cx2, cy2, radius * 0.92f, p2)
+        nc.drawCircle(cx2, cy2, radius * 0.96f, p2)
 
-        val cx3 = w * (0.50f + 0.26f * sin(t * 0.31f + 3.5f))
-        val cy3 = h * (0.58f + 0.06f * cos(t * 0.40f + 2.1f))
-        val r3 = radius * (0.95f + 0.08f * boost)
+        val cx3 = w * (0.32f + 0.26f * sin(t * 0.58f + 2.8f))
+        val cy3 = h * (0.54f + 0.06f * cos(t * 0.48f + 2.1f))
+        val r3 = radius * (1.02f + 0.08f * boost)
         m3.setScale(r3, r3)
         m3.postTranslate(cx3, cy3)
         g3.setLocalMatrix(m3)

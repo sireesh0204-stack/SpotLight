@@ -72,7 +72,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.portfolio.spotlight.model.HardwareActionType
@@ -278,24 +277,86 @@ fun SmartAnswerHeroCard(
                 }
 
                 is SmartAnswer.WorldClockBoardAnswer -> {
-                    val rows = answer.clocks.chunked(2)
+                    val localClock = answer.clocks.firstOrNull { it.isLocal }
+                    val worldClocks = answer.clocks.filterNot { it.isLocal }
+
+                    if (localClock != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(SpotLightRadii.card))
+                                .background(skin.accentMuted.copy(alpha = if (skin.isLight) 0.13f else 0.18f))
+                                .border(
+                                    width = 1.dp,
+                                    color = skin.accent.copy(alpha = if (skin.isLight) 0.50f else 0.46f),
+                                    shape = RoundedCornerShape(SpotLightRadii.card),
+                                )
+                                .tactilePress(role = Role.Button) { onCopy("${localClock.city}: ${localClock.timeText}") }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (localClock.city.equals("Local", ignoreCase = true)) "Local Time" else localClock.city,
+                                        style = SpotLightTypography.buttonLabel,
+                                        color = skin.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (localClock.code.isNotBlank() && !localClock.code.equals("LOCAL", ignoreCase = true)) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(SpotLightRadii.pill))
+                                                .background(skin.accent.copy(alpha = if (skin.isLight) 0.16f else 0.24f))
+                                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                                        ) {
+                                            Text(
+                                                text = localClock.code,
+                                                style = SpotLightTypography.metaMono,
+                                                color = skin.accent,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (localClock.offsetText.isNotBlank()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = localClock.offsetText,
+                                        style = SpotLightTypography.metaMono,
+                                        color = skin.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = localClock.timeText,
+                                style = SpotLightTypography.compactAnswerHero,
+                                color = skin.textPrimary,
+                                maxLines = 1,
+                            )
+                        }
+                        if (worldClocks.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+
+                    val rows = worldClocks.chunked(2)
                     rows.forEachIndexed { rIdx, row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             row.forEach { clock ->
-                                val tileBorder = if (clock.isLocal) {
-                                    skin.accent.copy(alpha = if (skin.isLight) 0.55f else 0.50f)
-                                } else {
-                                    skin.divider
-                                }
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(SpotLightRadii.card))
-                                        .background(if (clock.isLocal) skin.accentMuted.copy(alpha = if (skin.isLight) 0.14f else 0.18f) else skin.nestedSurface)
-                                        .border(if (clock.isLocal) 1.dp else 0.75.dp, tileBorder, RoundedCornerShape(SpotLightRadii.card))
+                                        .background(skin.nestedSurface)
+                                        .border(0.75.dp, skin.divider, RoundedCornerShape(SpotLightRadii.card))
                                         .tactilePress(role = Role.Button) { onCopy("${clock.city}: ${clock.timeText}") }
                                         .padding(horizontal = 11.dp, vertical = 9.dp),
                                 ) {
@@ -306,35 +367,18 @@ fun SmartAnswerHeroCard(
                                     ) {
                                         Text(
                                             text = clock.city,
-                                            style = SpotLightTypography.iconLabel.copy(
-                                                fontWeight = if (clock.isLocal) FontWeight.SemiBold else FontWeight.Medium,
-                                            ),
-                                            color = if (clock.isLocal) skin.textPrimary else skin.textSecondary,
+                                            style = SpotLightTypography.iconLabel,
+                                            color = skin.textSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        if (clock.isLocal) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(SpotLightRadii.pill))
-                                                    .background(skin.accent.copy(alpha = if (skin.isLight) 0.16f else 0.24f))
-                                                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                                            ) {
-                                                Text(
-                                                    text = "Local",
-                                                    style = SpotLightTypography.metaMono,
-                                                    color = skin.accent,
-                                                )
-                                            }
-                                        } else {
-                                            Text(
-                                                text = clock.code,
-                                                style = SpotLightTypography.metaMono,
-                                                color = skin.textMuted,
-                                            )
-                                        }
+                                        Text(
+                                            text = clock.code,
+                                            style = SpotLightTypography.metaMono,
+                                            color = skin.textMuted,
+                                        )
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
@@ -393,11 +437,19 @@ fun SmartAnswerHeroCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
                             Text(
-                                text = answer.subtitle,
+                                text = answer.rgbText,
                                 style = SpotLightTypography.metaMono,
                                 color = skin.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = answer.hslText,
+                                style = SpotLightTypography.metaMono,
+                                color = skin.textMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
