@@ -26,6 +26,9 @@ import java.nio.charset.StandardCharsets
 
 object ShortcutLauncher {
 
+    internal const val GOOGLE_APP_PACKAGE = "com.google.android.googlequicksearchbox"
+    internal const val GOOGLE_LENS_PACKAGE = "com.google.ar.lens"
+
     private val urlWithSchemeRegex = Regex(
         """^https?://[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:[0-9]{1,5})?(/[^\s]*)?$""",
         RegexOption.IGNORE_CASE,
@@ -86,16 +89,75 @@ object ShortcutLauncher {
 
     fun launchWebSearch(context: Context, provider: SearchProvider, query: String): Boolean {
         val clean = query.trim()
-        if (provider == SearchProvider.GOOGLE && clean.isNotEmpty()) {
-            val webSearch = Intent(Intent.ACTION_WEB_SEARCH).apply {
-                putExtra(SearchManager.QUERY, clean)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pm = context.packageManager
+        if (clean.isEmpty()) {
+            if (provider == SearchProvider.GOOGLE) {
+                val mainSearch = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    setClassName(GOOGLE_APP_PACKAGE, "$GOOGLE_APP_PACKAGE.SearchActivity")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (mainSearch.resolveActivity(pm) != null && startSafe(context, mainSearch)) {
+                    return true
+                }
+                val globalSearch = Intent("android.search.action.GLOBAL_SEARCH").apply {
+                    setPackage(GOOGLE_APP_PACKAGE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (globalSearch.resolveActivity(pm) != null && startSafe(context, globalSearch)) {
+                    return true
+                }
+                pm.getLaunchIntentForPackage(GOOGLE_APP_PACKAGE)?.let {
+                    if (startSafe(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
+                }
+                return startSafe(
+                    context,
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
             }
-            if (startSafe(context, webSearch)) return true
+
+            provider.packageName?.let { pkg ->
+                pm.getLaunchIntentForPackage(pkg)?.let {
+                    if (startSafe(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
+                }
+            }
+            val homeUrl = provider.webUrlTemplate.substringBefore("?").ifBlank { "https://www.google.com/" }
+            return startSafe(
+                context,
+                Intent(Intent.ACTION_VIEW, Uri.parse(homeUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
         }
 
         val encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
         val url = String.format(provider.webUrlTemplate, encoded)
+        if (provider == SearchProvider.GOOGLE) {
+            val targetedWebSearch = Intent(Intent.ACTION_WEB_SEARCH).apply {
+                setPackage(GOOGLE_APP_PACKAGE)
+                putExtra(SearchManager.QUERY, clean)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (targetedWebSearch.resolveActivity(pm) != null && startSafe(context, targetedWebSearch)) {
+                return true
+            }
+            val targetedSearch = Intent(Intent.ACTION_SEARCH).apply {
+                setPackage(GOOGLE_APP_PACKAGE)
+                putExtra(SearchManager.QUERY, clean)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (targetedSearch.resolveActivity(pm) != null && startSafe(context, targetedSearch)) {
+                return true
+            }
+            val untargetedWebSearch = Intent(Intent.ACTION_WEB_SEARCH).apply {
+                putExtra(SearchManager.QUERY, clean)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (startSafe(context, untargetedWebSearch)) return true
+            return startSafe(
+                context,
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+
         val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             provider.packageName?.let { setPackage(it) }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -105,15 +167,28 @@ object ShortcutLauncher {
         return startSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    fun launchStandaloneLensApp(context: Context): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(GOOGLE_LENS_PACKAGE) ?: return false
+        return startSafe(context, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun launchGoogleLens(context: Context): Boolean {
-        val lensPackage = "com.google.ar.lens"
-        context.packageManager.getLaunchIntentForPackage(lensPackage)?.let {
-            if (startSafe(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return true
-        }
-        val lensUri = Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).apply {
+        if (launchStandaloneLensApp(context)) return true
+        val pm = context.packageManager
+        val lensUri = Uri.parse("googleapp://lens?lens_data=KAw")
+        val targetedLens = Intent(Intent.ACTION_VIEW, lensUri).apply {
+            setPackage(GOOGLE_APP_PACKAGE)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        if (startSafe(context, lensUri)) return true
+        if (targetedLens.resolveActivity(pm) != null && startSafe(context, targetedLens)) {
+            return true
+        }
+        val untargetedLens = Intent(Intent.ACTION_VIEW, lensUri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (untargetedLens.resolveActivity(pm) != null && startSafe(context, untargetedLens)) {
+            return true
+        }
         return startSafe(
             context,
             Intent(Intent.ACTION_VIEW, Uri.parse("https://lens.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -121,6 +196,14 @@ object ShortcutLauncher {
     }
 
     fun launchVoiceSearch(context: Context): Boolean {
+        val targetedVoiceSearch = Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
+            setPackage(GOOGLE_APP_PACKAGE)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (targetedVoiceSearch.resolveActivity(context.packageManager) != null && startSafe(context, targetedVoiceSearch)) {
+            return true
+        }
         val voiceSearch = Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -134,6 +217,13 @@ object ShortcutLauncher {
     }
 
     fun launchSongSearch(context: Context): Boolean {
+        val targetedMusicSearch = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").apply {
+            setPackage(GOOGLE_APP_PACKAGE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (targetedMusicSearch.resolveActivity(context.packageManager) != null && startSafe(context, targetedMusicSearch)) {
+            return true
+        }
         val musicSearch = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

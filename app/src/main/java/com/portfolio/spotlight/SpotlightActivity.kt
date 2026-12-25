@@ -181,24 +181,29 @@ class SpotlightActivity : ComponentActivity() {
                     parkOverlay(resetState = true)
                 },
                 onAiClick = {
-                    ShortcutLauncher.launchAi(this, state.settings.aiProvider, state.query)
-                    parkOverlay(resetState = true)
+                    if (ShortcutLauncher.launchAi(this, state.settings.aiProvider, state.query)) {
+                        parkOverlay(resetState = true)
+                    }
                 },
                 onSearchClick = {
-                    ShortcutLauncher.launchWebSearch(this, state.settings.searchProvider, state.query)
-                    parkOverlay(resetState = true)
+                    if (ShortcutLauncher.launchWebSearch(this, state.settings.searchProvider, state.query)) {
+                        parkOverlay(resetState = true)
+                    }
                 },
                 onLensClick = {
-                    ShortcutLauncher.launchGoogleLens(this)
-                    parkOverlay(resetState = true)
+                    if (ShortcutLauncher.launchGoogleLens(this)) {
+                        parkOverlay(resetState = true)
+                    }
                 },
                 onVoiceClick = {
-                    ShortcutLauncher.launchVoiceSearch(this)
-                    parkOverlay(resetState = true)
+                    if (ShortcutLauncher.launchVoiceSearch(this)) {
+                        parkOverlay(resetState = true)
+                    }
                 },
                 onSongClick = {
-                    ShortcutLauncher.launchSongSearch(this)
-                    parkOverlay(resetState = true)
+                    if (ShortcutLauncher.launchSongSearch(this)) {
+                        parkOverlay(resetState = true)
+                    }
                 },
                 onOpenFile = { file ->
                     ShortcutLauncher.openFile(this, file.uri, file.mimeType)
