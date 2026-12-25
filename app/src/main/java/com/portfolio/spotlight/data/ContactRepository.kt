@@ -7,7 +7,10 @@ import android.os.SystemClock
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import com.portfolio.spotlight.model.ContactItem
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -18,13 +21,18 @@ class ContactRepository private constructor(private val context: Context) {
     private data class IndexedContact(
         val item: ContactItem,
         val lowerName: String,
+        val words: List<String>,
         val digits: String,
     )
 
     private val loadMutex = Mutex()
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
     private var cachedContacts: List<IndexedContact> = emptyList()
+
+    @Volatile
+    private var hasLoadedOnce: Boolean = false
 
     @Volatile
     private var lastLoadedAtMs: Long = 0L
@@ -33,7 +41,13 @@ class ContactRepository private constructor(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun hasCachedContacts(): Boolean = cachedContacts.isNotEmpty()
+    fun hasCachedContacts(): Boolean = hasLoadedOnce
+
+    fun invalidateCache() {
+        hasLoadedOnce = false
+        lastLoadedAtMs = 0L
+        cachedContacts = emptyList()
+    }
 
     fun searchCachedContacts(rawQuery: String, limit: Int = 3): List<ContactItem> {
         val query = rawQuery.trim().lowercase(Locale.US)
@@ -41,27 +55,40 @@ class ContactRepository private constructor(private val context: Context) {
         val snapshot = cachedContacts
         if (snapshot.isEmpty()) return emptyList()
         val queryDigits = query.filter { it.isDigit() }
-        val results = ArrayList<ContactItem>(limit)
+
+        val scored = ArrayList<Pair<ContactItem, Int>>()
         for (entry in snapshot) {
-            val matchName = entry.lowerName.contains(query)
-            val matchPhone = queryDigits.length >= 3 && entry.digits.contains(queryDigits)
-            if (matchName || matchPhone) {
-                results += entry.item
-                if (results.size >= limit) break
+            val score = scoreContact(entry.lowerName, entry.words, entry.digits, query, queryDigits)
+            if (score > 0) {
+                scored += entry.item to score
             }
+        }
+        if (scored.isEmpty()) return emptyList()
+
+        scored.sortWith(
+            compareByDescending<Pair<ContactItem, Int>> { it.second }
+                .thenBy { it.first.name.lowercase(Locale.US) }
+        )
+        val takeCount = minOf(limit, scored.size)
+        val results = ArrayList<ContactItem>(takeCount)
+        for (i in 0 until takeCount) {
+            results += scored[i].first
         }
         return results
     }
 
     suspend fun warmUp(forceRefresh: Boolean = false) {
-        if (!hasContactsPermission()) return
+        if (!hasContactsPermission()) {
+            invalidateCache()
+            return
+        }
         val now = SystemClock.elapsedRealtime()
-        if (!forceRefresh && cachedContacts.isNotEmpty() && (now - lastLoadedAtMs) < CACHE_TTL_MS) return
+        if (!forceRefresh && hasLoadedOnce && (now - lastLoadedAtMs) < CACHE_TTL_MS) return
 
         withContext(Dispatchers.IO) {
             loadMutex.withLock {
                 val innerNow = SystemClock.elapsedRealtime()
-                if (!forceRefresh && cachedContacts.isNotEmpty() && (innerNow - lastLoadedAtMs) < CACHE_TTL_MS) {
+                if (!forceRefresh && hasLoadedOnce && (innerNow - lastLoadedAtMs) < CACHE_TTL_MS) {
                     return@withLock
                 }
                 val loaded = ArrayList<IndexedContact>()
@@ -95,14 +122,17 @@ class ContactRepository private constructor(private val context: Context) {
                                 loaded += IndexedContact(
                                     item = ContactItem(id = id, name = name, phoneNumber = num),
                                     lowerName = lowerName,
+                                    words = lowerName.split(' ', '-', '_', '.').filter { it.isNotEmpty() },
                                     digits = digits,
                                 )
                             }
                         }
                     }
                     cachedContacts = loaded
+                    hasLoadedOnce = true
                     lastLoadedAtMs = SystemClock.elapsedRealtime()
                 } catch (_: SecurityException) {
+                    invalidateCache()
                 } catch (_: RuntimeException) {
                 }
             }
@@ -113,10 +143,10 @@ class ContactRepository private constructor(private val context: Context) {
         val query = rawQuery.trim()
         if (query.length < 2 || !hasContactsPermission()) return emptyList()
 
-        if (cachedContacts.isNotEmpty()) {
+        if (hasLoadedOnce) {
             val hits = searchCachedContacts(query, limit)
             if ((SystemClock.elapsedRealtime() - lastLoadedAtMs) >= CACHE_TTL_MS) {
-                warmUp(forceRefresh = false)
+                bgScope.launch { warmUp(forceRefresh = true) }
             }
             return hits
         }
@@ -127,6 +157,21 @@ class ContactRepository private constructor(private val context: Context) {
 
     companion object {
         private const val CACHE_TTL_MS = 5L * 60L * 1000L
+
+        internal fun scoreContact(
+            lowerName: String,
+            words: List<String>,
+            digits: String,
+            lowerQuery: String,
+            queryDigits: String,
+        ): Int {
+            if (lowerName == lowerQuery) return 100
+            if (lowerName.startsWith(lowerQuery)) return 85
+            if (words.any { it.startsWith(lowerQuery) }) return 75
+            if (lowerName.contains(lowerQuery)) return 60
+            if (queryDigits.length >= 3 && digits.contains(queryDigits)) return 50
+            return 0
+        }
 
         @Volatile
         private var instance: ContactRepository? = null

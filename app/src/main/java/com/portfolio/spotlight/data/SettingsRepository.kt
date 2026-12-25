@@ -27,6 +27,7 @@ class SettingsRepository(context: Context) {
         contactsEnabled = prefs.getBoolean(KEY_CONTACTS_ENABLED, true),
         clipboardSuggestionsEnabled = prefs.getBoolean(KEY_CLIPBOARD_SUGGESTIONS_ENABLED, false),
         autoOpenSingleApp = prefs.getBoolean(KEY_AUTO_OPEN_SINGLE_APP, true),
+        showRecentApps = prefs.getBoolean(KEY_SHOW_RECENT_APPS, true),
         aiProvider = AiProvider.fromId(prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id)),
         searchProvider = SearchProvider.fromId(prefs.getString(KEY_SEARCH_PROVIDER, SearchProvider.GOOGLE.id)),
         showLensShortcut = prefs.getBoolean(KEY_SHOW_LENS, true),
@@ -44,6 +45,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_CONTACTS_ENABLED, next.contactsEnabled)
             .putBoolean(KEY_CLIPBOARD_SUGGESTIONS_ENABLED, next.clipboardSuggestionsEnabled)
             .putBoolean(KEY_AUTO_OPEN_SINGLE_APP, next.autoOpenSingleApp)
+            .putBoolean(KEY_SHOW_RECENT_APPS, next.showRecentApps)
             .putString(KEY_AI_PROVIDER, next.aiProvider.id)
             .putString(KEY_SEARCH_PROVIDER, next.searchProvider.id)
             .putBoolean(KEY_SHOW_LENS, next.showLensShortcut)
@@ -60,6 +62,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_CONTACTS_ENABLED = "contacts_enabled"
         private const val KEY_CLIPBOARD_SUGGESTIONS_ENABLED = "clipboard_suggestions_enabled"
         private const val KEY_AUTO_OPEN_SINGLE_APP = "auto_open_single_app"
+        private const val KEY_SHOW_RECENT_APPS = "show_recent_apps"
         private const val KEY_AI_PROVIDER = "ai_provider"
         private const val KEY_SEARCH_PROVIDER = "search_provider"
         private const val KEY_SHOW_LENS = "show_lens"

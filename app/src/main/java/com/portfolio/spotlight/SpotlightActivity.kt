@@ -3,8 +3,11 @@ package com.portfolio.spotlight
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.CalendarContract
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -36,12 +39,32 @@ class SpotlightActivity : ComponentActivity() {
     private val viewModel: SpotLightViewModel by viewModels()
     private var launchGeneration by mutableIntStateOf(1)
     private var isOverlayVisible by mutableStateOf(true)
+    private var resetOnNextResume = false
+    private var torchCameraId: String? = null
+    private var torchCallbackRegistered = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            val trackedId = torchCameraId
+            if (trackedId == null || cameraId == trackedId) {
+                viewModel.setTorchEnabled(enabled)
+            }
+        }
+
+        override fun onTorchModeUnavailable(cameraId: String) {
+            if (torchCameraId == null || cameraId == torchCameraId) {
+                viewModel.setTorchEnabled(false)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         requestHighRefreshRate()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        torchCameraId = ShortcutLauncher.findTorchCameraId(this)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -50,7 +73,7 @@ class SpotlightActivity : ComponentActivity() {
                     val current = viewModel.uiState.value
                     when {
                         current.showSettings -> viewModel.setShowSettings(false)
-                        else -> parkOverlay()
+                        else -> parkOverlay(resetState = true)
                     }
                 }
             },
@@ -69,9 +92,10 @@ class SpotlightActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 viewModel.autoLaunchEvents.collect { app ->
                     if (isOverlayVisible) {
+                        viewModel.recordAppLaunch(app)
                         ShortcutLauncher.launchApp(this@SpotlightActivity, app)
                         viewModel.resetForNewLaunch()
-                        parkOverlay()
+                        parkOverlay(resetState = true)
                     }
                 }
             }
@@ -99,8 +123,8 @@ class SpotlightActivity : ComponentActivity() {
                 fileMediaRepo = viewModel.fileMediaRepo,
                 launchGeneration = launchGeneration,
                 isOverlayVisible = isOverlayVisible,
-                onExitAnimationFinished = { parkOverlay() },
-                onDismiss = { parkOverlay() },
+                onExitAnimationFinished = { parkOverlay(resetState = true) },
+                onDismiss = { parkOverlay(resetState = true) },
                 onQueryChange = viewModel::onQueryChange,
                 onSubmitQuery = {
                     val smart = state.smartAnswer
@@ -112,14 +136,14 @@ class SpotlightActivity : ComponentActivity() {
                             } else {
                                 ShortcutLauncher.setAlarm(this, smart.hour24, smart.minute, smart.label)
                             }
-                            parkOverlay()
+                            parkOverlay(resetState = true)
                         }
                         smart is SmartAnswer.QuickNoteAnswer -> {
                             if (smart.noteText.isNotBlank()) {
                                 viewModel.saveLocalQuickNote(smart.noteText)
                             } else {
                                 ShortcutLauncher.openNotesApp(this)
-                                parkOverlay()
+                                parkOverlay(resetState = true)
                             }
                         }
                         smart is SmartAnswer.HardwareActionAnswer -> {
@@ -128,20 +152,23 @@ class SpotlightActivity : ComponentActivity() {
                                 viewModel.setTorchEnabled(next)
                             } else {
                                 ShortcutLauncher.openHardwareSetting(this, smart.actionType)
-                                parkOverlay()
+                                parkOverlay(resetState = true)
                             }
                         }
                         smart != null -> {
-                            ShortcutLauncher.copyToClipboard(this, "SpotLight", smart.copyValue)
-                            viewModel.notifyCopied(smart.copyValue)
+                            if (smart.copyValue.isNotBlank()) {
+                                ShortcutLauncher.copyToClipboard(this, "SpotLight", smart.copyValue)
+                                viewModel.notifyCopied(smart.copyValue)
+                            }
                         }
                         firstApp != null -> {
+                            viewModel.recordAppLaunch(firstApp)
                             ShortcutLauncher.launchApp(this, firstApp)
-                            parkOverlay()
+                            parkOverlay(resetState = true)
                         }
                         state.query.isNotBlank() -> {
                             ShortcutLauncher.launchWebSearch(this, state.settings.searchProvider, state.query)
-                            parkOverlay()
+                            parkOverlay(resetState = true)
                         }
                     }
                 },
@@ -149,45 +176,53 @@ class SpotlightActivity : ComponentActivity() {
                 onToggleIslandExpanded = viewModel::toggleIslandExpanded,
                 onSetShowSettings = viewModel::setShowSettings,
                 onAppClick = { app ->
+                    viewModel.recordAppLaunch(app)
                     ShortcutLauncher.launchApp(this, app)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onAiClick = {
                     ShortcutLauncher.launchAi(this, state.settings.aiProvider, state.query)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onSearchClick = {
                     ShortcutLauncher.launchWebSearch(this, state.settings.searchProvider, state.query)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onLensClick = {
                     ShortcutLauncher.launchGoogleLens(this)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
+                },
+                onVoiceClick = {
+                    ShortcutLauncher.launchVoiceSearch(this)
+                    parkOverlay(resetState = true)
                 },
                 onSongClick = {
                     ShortcutLauncher.launchSongSearch(this)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onOpenFile = { file ->
                     ShortcutLauncher.openFile(this, file.uri, file.mimeType)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onShareFile = { file ->
                     ShortcutLauncher.shareFile(this, file.uri, file.mimeType)
                 },
                 onOpenMedia = { media ->
                     ShortcutLauncher.openFile(this, media.uri, media.mimeType)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onShareMedia = { media ->
                     ShortcutLauncher.shareFile(this, media.uri, media.mimeType)
                 },
                 onCopyAnswer = { value ->
-                    ShortcutLauncher.copyToClipboard(this, "SpotLight", value)
-                    viewModel.notifyCopied(value)
+                    if (value.isNotBlank()) {
+                        ShortcutLauncher.copyToClipboard(this, "SpotLight", value)
+                        viewModel.notifyCopied(value)
+                    }
                 },
                 onSwapCurrency = viewModel::toggleCurrencySwap,
                 onSelectTipSplit = viewModel::setTipSplitDivisor,
+                onRegenerateTool = viewModel::regenerateQuickTool,
                 onOpenCalculator = {
                     val calcIntent = Intent.makeMainSelectorActivity(
                         Intent.ACTION_MAIN,
@@ -195,7 +230,7 @@ class SpotlightActivity : ComponentActivity() {
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     try {
                         startActivity(calcIntent)
-                        parkOverlay()
+                        parkOverlay(resetState = true)
                     } catch (_: RuntimeException) {
                     }
                 },
@@ -208,11 +243,11 @@ class SpotlightActivity : ComponentActivity() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     try {
                         startActivity(calIntent)
-                        parkOverlay()
+                        parkOverlay(resetState = true)
                     } catch (_: RuntimeException) {
                         try {
                             startActivity(fallback)
-                            parkOverlay()
+                            parkOverlay(resetState = true)
                         } catch (_: RuntimeException) {
                         }
                     }
@@ -223,7 +258,7 @@ class SpotlightActivity : ComponentActivity() {
                         viewModel.setTorchEnabled(next)
                     } else {
                         ShortcutLauncher.openHardwareSetting(this, type)
-                        parkOverlay()
+                        parkOverlay(resetState = true)
                     }
                 },
                 onTimerAlarmAction = { answer ->
@@ -232,42 +267,42 @@ class SpotlightActivity : ComponentActivity() {
                     } else {
                         ShortcutLauncher.setAlarm(this, answer.hour24, answer.minute, answer.label)
                     }
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onStartTimerPreset = { seconds ->
                     val label = "${SmartAnswerEngine.formatTimerDuration(seconds)} Timer"
                     ShortcutLauncher.startTimer(this, seconds, label)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onSetAlarmPreset = { hour, minute ->
                     ShortcutLauncher.setAlarm(this, hour, minute, "SpotLight Alarm")
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onOpenClock = {
                     ShortcutLauncher.openClockApp(this)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onSaveLocalNote = viewModel::saveLocalQuickNote,
                 onDeleteLocalNote = viewModel::deleteLocalQuickNote,
                 onSendNoteToApp = { text ->
                     ShortcutLauncher.saveQuickNote(this, text)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onOpenNotesApp = {
                     ShortcutLauncher.openNotesApp(this)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onContactCall = { contact ->
                     ShortcutLauncher.dialNumber(this, contact.phoneNumber)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onContactWhatsApp = { contact ->
                     ShortcutLauncher.openWhatsApp(this, contact.phoneNumber)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onContactSms = { contact ->
                     ShortcutLauncher.sendSms(this, contact.phoneNumber)
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onClipboardAction = { suggestion ->
                     when (suggestion.kind) {
@@ -276,7 +311,7 @@ class SpotlightActivity : ComponentActivity() {
                         ClipboardKind.TEXT -> ShortcutLauncher.launchAi(this, state.settings.aiProvider, suggestion.rawText)
                     }
                     viewModel.dismissClipboard()
-                    parkOverlay()
+                    parkOverlay(resetState = true)
                 },
                 onClipboardDismiss = viewModel::dismissClipboard,
                 onSelectFinish = viewModel::setFinish,
@@ -286,11 +321,14 @@ class SpotlightActivity : ComponentActivity() {
                 onToggleContactsEnabled = viewModel::setContactsEnabled,
                 onToggleClipboardEnabled = viewModel::setClipboardSuggestionsEnabled,
                 onToggleAutoOpenEnabled = viewModel::setAutoOpenSingleApp,
+                onToggleRecentApps = viewModel::setShowRecentApps,
+                onClearRecentApps = viewModel::clearRecentApps,
                 onSelectAiProvider = viewModel::setAiProvider,
                 onSelectSearchProvider = viewModel::setSearchProvider,
                 onToggleLensShortcut = viewModel::setShowLensShortcut,
                 onToggleSongShortcut = viewModel::setShowSongShortcut,
                 onRequestMediaPermission = {
+                    resetOnNextResume = false
                     val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         arrayOf(
                             Manifest.permission.READ_MEDIA_IMAGES,
@@ -302,16 +340,30 @@ class SpotlightActivity : ComponentActivity() {
                     mediaPermissionLauncher.launch(perms)
                 },
                 onRequestContactsPermission = {
+                    resetOnNextResume = false
                     contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                 },
                 onOpenAssistantSettings = {
+                    resetOnNextResume = false
                     ShortcutLauncher.openDefaultAssistantSettings(this)
                 },
                 onOpenAllFilesAccess = {
+                    resetOnNextResume = false
                     ShortcutLauncher.openAllFilesAccessSettings(this)
                 },
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerTorchSync()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        unregisterTorchSync()
+        isOverlayVisible = false
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -322,30 +374,65 @@ class SpotlightActivity : ComponentActivity() {
             } else {
                 viewModel.updateClipboard(null)
             }
+            if (isOverlayVisible && !viewModel.uiState.value.showSettings) {
+                showIme()
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        resetOnNextResume = false
         viewModel.resetForNewLaunch()
         isOverlayVisible = true
         launchGeneration++
-        showIme()
+        if (hasWindowFocus()) {
+            showIme()
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        if (resetOnNextResume) {
+            resetOnNextResume = false
+            viewModel.resetForNewLaunch()
+        }
         if (!isOverlayVisible) {
             isOverlayVisible = true
             launchGeneration++
         }
         viewModel.refreshAppsAndPermissions(forceReloadApps = false)
-        showIme()
+        if (hasWindowFocus() && !viewModel.uiState.value.showSettings) {
+            showIme()
+        }
+    }
+
+    private fun registerTorchSync() {
+        if (torchCallbackRegistered) return
+        val cameraManager = getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+        try {
+            cameraManager.registerTorchCallback(torchCallback, mainHandler)
+            torchCallbackRegistered = true
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun unregisterTorchSync() {
+        if (!torchCallbackRegistered) return
+        val cameraManager = getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+        try {
+            cameraManager.unregisterTorchCallback(torchCallback)
+        } catch (_: Throwable) {
+        } finally {
+            torchCallbackRegistered = false
+        }
     }
 
     private fun showIme() {
         window.decorView.post {
-            WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.ime())
+            if (hasWindowFocus() && isOverlayVisible && !viewModel.uiState.value.showSettings) {
+                WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.ime())
+            }
         }
     }
 
@@ -353,7 +440,9 @@ class SpotlightActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
     }
 
-    private fun parkOverlay() {
+    private fun parkOverlay(resetState: Boolean) {
+        resetOnNextResume = resetState
+        isOverlayVisible = false
         hideIme()
         moveTaskToBack(true)
     }

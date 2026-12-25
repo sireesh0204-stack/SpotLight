@@ -88,6 +88,7 @@ fun SpotLightScreen(
     onAiClick: () -> Unit,
     onSearchClick: () -> Unit,
     onLensClick: () -> Unit,
+    onVoiceClick: () -> Unit = {}, // TEMP_STUB_FOR_UX_MERGE
     onSongClick: () -> Unit,
     onOpenFile: (FileItem) -> Unit,
     onShareFile: (FileItem) -> Unit,
@@ -96,6 +97,7 @@ fun SpotLightScreen(
     onCopyAnswer: (String) -> Unit,
     onSwapCurrency: () -> Unit,
     onSelectTipSplit: (Int) -> Unit,
+    onRegenerateTool: () -> Unit = {}, // TEMP_STUB_FOR_UX_MERGE
     onOpenCalculator: () -> Unit,
     onOpenCalendar: () -> Unit = {},
     onHardwareAction: (HardwareActionType) -> Unit = {},
@@ -119,6 +121,8 @@ fun SpotLightScreen(
     onToggleContactsEnabled: (Boolean) -> Unit,
     onToggleClipboardEnabled: (Boolean) -> Unit,
     onToggleAutoOpenEnabled: (Boolean) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onToggleRecentApps: (Boolean) -> Unit = {}, // TEMP_STUB_FOR_UX_MERGE
+    @Suppress("UNUSED_PARAMETER") onClearRecentApps: () -> Unit = {}, // TEMP_STUB_FOR_UX_MERGE
     onSelectAiProvider: (AiProvider) -> Unit,
     onSelectSearchProvider: (SearchProvider) -> Unit,
     onToggleLensShortcut: (Boolean) -> Unit,
@@ -273,7 +277,7 @@ fun SpotLightScreen(
                                 isExpanded = true,
                                 onQueryChange = onQueryChange,
                                 onSubmit = onSubmitQuery,
-                                onVoiceClick = onSongClick,
+                                onVoiceClick = onVoiceClick, // TEMP_STUB_FOR_UX_MERGE
                                 onToggleExpand = onToggleIslandExpanded,
                                 onOpenSettings = { onSetShowSettings(true) },
                             )
@@ -322,6 +326,7 @@ fun SpotLightScreen(
                                 onCopyAnswer = onCopyAnswer,
                                 onSwapCurrency = onSwapCurrency,
                                 onSelectTipSplit = onSelectTipSplit,
+                                onRegenerateTool = onRegenerateTool, // TEMP_STUB_FOR_UX_MERGE
                                 onOpenCalculator = onOpenCalculator,
                                 onOpenCalendar = onOpenCalendar,
                                 onHardwareAction = onHardwareAction,
@@ -383,6 +388,7 @@ fun SpotLightScreen(
                                         onCopy = onCopyAnswer,
                                         onSwapCurrency = onSwapCurrency,
                                         onSelectSplit = onSelectTipSplit,
+                                        onRegenerateTool = onRegenerateTool, // TEMP_STUB_FOR_UX_MERGE
                                         onOpenCalculator = onOpenCalculator,
                                         onOpenCalendar = onOpenCalendar,
                                         onHardwareAction = onHardwareAction,
@@ -455,7 +461,7 @@ fun SpotLightScreen(
                                 isExpanded = false,
                                 onQueryChange = onQueryChange,
                                 onSubmit = onSubmitQuery,
-                                onVoiceClick = onSongClick,
+                                onVoiceClick = onVoiceClick, // TEMP_STUB_FOR_UX_MERGE
                                 onToggleExpand = onToggleIslandExpanded,
                                 onOpenSettings = { onSetShowSettings(true) },
                             )
@@ -484,6 +490,7 @@ fun SpotLightScreen(
                                 onCopyAnswer = onCopyAnswer,
                                 onSwapCurrency = onSwapCurrency,
                                 onSelectTipSplit = onSelectTipSplit,
+                                onRegenerateTool = onRegenerateTool, // TEMP_STUB_FOR_UX_MERGE
                                 onOpenCalculator = onOpenCalculator,
                                 onOpenCalendar = onOpenCalendar,
                                 onHardwareAction = onHardwareAction,
@@ -535,7 +542,7 @@ fun SpotLightScreen(
                                 isExpanded = state.isIslandExpanded,
                                 onQueryChange = onQueryChange,
                                 onSubmit = onSubmitQuery,
-                                onVoiceClick = onSongClick,
+                                onVoiceClick = onVoiceClick, // TEMP_STUB_FOR_UX_MERGE
                                 onToggleExpand = onToggleIslandExpanded,
                                 onOpenSettings = { onSetShowSettings(true) },
                             )
@@ -561,6 +568,7 @@ private fun ResultsPanelSection(
     onCopyAnswer: (String) -> Unit,
     onSwapCurrency: () -> Unit,
     onSelectTipSplit: (Int) -> Unit,
+    onRegenerateTool: () -> Unit = {}, // TEMP_STUB_FOR_UX_MERGE
     onOpenCalculator: () -> Unit,
     onOpenCalendar: () -> Unit,
     onHardwareAction: (HardwareActionType) -> Unit,
@@ -585,6 +593,7 @@ private fun ResultsPanelSection(
             onCopy = onCopyAnswer,
             onSwapCurrency = onSwapCurrency,
             onSelectSplit = onSelectTipSplit,
+            onRegenerateTool = onRegenerateTool, // TEMP_STUB_FOR_UX_MERGE
             onOpenCalculator = onOpenCalculator,
             onOpenCalendar = onOpenCalendar,
             onHardwareAction = onHardwareAction,

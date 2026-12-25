@@ -2,6 +2,7 @@ package com.portfolio.spotlight.model
 
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
+import java.util.Locale
 
 enum class GlassFinish(val id: String, val label: String) {
     AURORA("aurora", "Aurora"),
@@ -33,30 +34,35 @@ enum class AiProvider(
     val id: String,
     val label: String,
     val packageName: String,
+    val baseUrl: String,
     val webUrlTemplate: String,
 ) {
     GEMINI(
         id = "gemini",
         label = "Gemini",
         packageName = "com.google.android.apps.bard",
+        baseUrl = "https://gemini.google.com/app",
         webUrlTemplate = "https://gemini.google.com/app?q=%s",
     ),
     CHATGPT(
         id = "chatgpt",
         label = "ChatGPT",
         packageName = "com.openai.chatgpt",
+        baseUrl = "https://chatgpt.com/",
         webUrlTemplate = "https://chatgpt.com/?q=%s",
     ),
     CLAUDE(
         id = "claude",
         label = "Claude",
         packageName = "com.anthropic.claude",
+        baseUrl = "https://claude.ai/new",
         webUrlTemplate = "https://claude.ai/new?q=%s",
     ),
     PERPLEXITY(
         id = "perplexity",
         label = "Perplexity",
         packageName = "ai.perplexity.app.android",
+        baseUrl = "https://www.perplexity.ai/",
         webUrlTemplate = "https://www.perplexity.ai/search?q=%s",
     );
 
@@ -124,6 +130,21 @@ enum class HardwareActionType {
     BRIGHTNESS,
     BATTERY,
     SOUND,
+    SETTINGS,
+    STORAGE,
+    DEVELOPER,
+    AIRPLANE,
+    LOCATION,
+    NFC,
+    APPS,
+}
+
+enum class QuickToolKind {
+    COIN,
+    DICE,
+    RANDOM,
+    PASSWORD,
+    LOCAL_IP,
 }
 
 data class SpotLightSettings(
@@ -134,6 +155,7 @@ data class SpotLightSettings(
     val contactsEnabled: Boolean = true,
     val clipboardSuggestionsEnabled: Boolean = false,
     val autoOpenSingleApp: Boolean = true,
+    val showRecentApps: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val searchProvider: SearchProvider = SearchProvider.GOOGLE,
     val showLensShortcut: Boolean = true,
@@ -146,11 +168,54 @@ data class AppItem(
     val label: String,
     val usageScore: Long = 0L,
     val icon: ImageBitmap? = null,
+    val searchCamelWords: List<String> = extractCamelWords(label),
+    val searchInitials: String = extractInitials(searchCamelWords),
 ) {
     val stableKey: String get() = "$packageName/$activityName"
-    val searchLabel: String = label.lowercase()
-    val searchWords: List<String> = searchLabel.split(' ', '-', '_', '.')
-    val searchPackageSuffix: String = packageName.substringAfterLast('.').lowercase()
+    val searchLabel: String = label.lowercase(Locale.US)
+    val searchWords: List<String> = searchLabel.split(' ', '-', '_', '.').filter { it.isNotEmpty() }
+    val searchPackageSuffix: String = packageName.substringAfterLast('.').lowercase(Locale.US)
+}
+
+internal fun extractCamelWords(label: String): List<String> {
+    if (label.isBlank()) return emptyList()
+    val words = ArrayList<String>(4)
+    val buf = StringBuilder()
+    for (i in label.indices) {
+        val ch = label[i]
+        if (ch == ' ' || ch == '-' || ch == '_' || ch == '.' || ch == '/' || ch == '&') {
+            if (buf.isNotEmpty()) {
+                words += buf.toString().lowercase(Locale.US)
+                buf.setLength(0)
+            }
+            continue
+        }
+        if (buf.isNotEmpty()) {
+            val prev = label[i - 1]
+            val next = if (i + 1 < label.length) label[i + 1] else '\u0000'
+            val splitBefore =
+                (ch.isUpperCase() && (prev.isLowerCase() || prev.isDigit())) ||
+                    (ch.isUpperCase() && prev.isUpperCase() && next.isLowerCase())
+            if (splitBefore) {
+                words += buf.toString().lowercase(Locale.US)
+                buf.setLength(0)
+            }
+        }
+        buf.append(ch)
+    }
+    if (buf.isNotEmpty()) {
+        words += buf.toString().lowercase(Locale.US)
+    }
+    return words
+}
+
+internal fun extractInitials(words: List<String>): String {
+    if (words.size < 2) return ""
+    val sb = StringBuilder(words.size)
+    for (w in words) {
+        if (w.isNotEmpty()) sb.append(w[0])
+    }
+    return sb.toString()
 }
 
 data class FileItem(
@@ -265,6 +330,7 @@ sealed interface SmartAnswer {
         val city: String,
         val timeText: String,
         val offsetText: String,
+        val isLocal: Boolean = false,
     )
 
     data class WorldClockBoardAnswer(
@@ -339,4 +405,13 @@ sealed interface SmartAnswer {
     ) : SmartAnswer {
         override val eyebrow: String get() = "Quick Note"
     }
+
+    data class QuickToolAnswer(
+        val toolKind: QuickToolKind,
+        val canRegenerate: Boolean = true,
+        override val eyebrow: String,
+        override val heroValue: String,
+        override val subtitle: String,
+        override val copyValue: String,
+    ) : SmartAnswer
 }
